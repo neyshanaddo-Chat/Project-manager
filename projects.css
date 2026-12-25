@@ -34,7 +34,7 @@ p:empty { display: none; }
 .yard-for { grid-column: 1 / -1; margin: 0 -14px 0 -10px; padding: 11px 16px; background: var(--color-accent); color: #fff; font-size: 15px; font-weight: 700; }
 #screen-home, #screen-home .stack { container-type: inline-size; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.col-rest, .col-days { display: grid; gap: 14px; align-content: start; }
+.col-first, .col-rest, .col-days { display: grid; gap: 14px; align-content: start; }
 @media (min-width: 900px) {
   #screen-home { max-width: 1080px; }
 }
@@ -98,6 +98,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; } legend { padding: 0
 .picker { display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; } .picker .btn { flex: none; max-width: 240px; background: var(--card); } .picker .btn.solid { background: var(--color-accent); }
 
 /* The planner */
+.adds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .one-off .row { min-height: 44px; }
 .meter { height: 12px; border-radius: 7px; background: var(--line); overflow: hidden; } .meter i { display: block; height: 100%; border-radius: 7px; background: var(--hundred); }
 .bit { border-top: 1px solid var(--line); } .area > .bit { margin-top: 0; } .area .row { margin-bottom: 8px; }
 .bit summary { gap: 6px; min-height: 60px; padding: 6px 0; color: inherit; list-style: none; } .bit summary::-webkit-details-marker { display: none; }

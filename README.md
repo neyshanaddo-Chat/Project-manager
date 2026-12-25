@@ -1,6 +1,6 @@
 # Project manager
 
-An installable app (PWA) that keeps a main 100-day project and smaller projects, and always shows the next small step and how long it takes. Each project has a plan (design, security and backups, functionality) that breaks it into tasks, and its own 100 days: a day is green when a task was done and yellow when nothing was.
+An installable app (PWA) that keeps a main 100-day project and smaller projects, and always shows the next small step and how long it takes. Each project has a plan (design, security and backups, functionality) that breaks it into tasks, and can have its own 100 days: a day is green when a task was done and yellow when nothing was. One-off tasks sit in their own list, with no project and no 100 days.
 
 **Live:** https://neyshanaddo-chat.github.io/Project-manager/
 

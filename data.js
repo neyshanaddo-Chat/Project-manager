@@ -43,17 +43,19 @@ window.PM = (() => {
   //     plan: { part: text },                          what you decided for each part of the plan (PLAN below)
   //     steps: [{ id, part, text, mins, due, done }] }],   the tasks. done = the date it was finished, or ''
   //   A day is done when a task was finished that day, or it was ticked by hand (ticks).
+  //   tasks: [the same kind of task],   one-off tasks that belong to no project
   //   main: id of the project that Calendar and Mini Me show, or '',
   //   show: id of the project open on the 100 days screen,
   //   setup: true once the first-use question is answered,
   //   view: 'weeks' | 'grid' | 'both',
   //   link: { shared, leads, cycle: what we last put in "cycle", extra: [dates ticked elsewhere], sent: { eventId: { title, date } }, old: [] } }
-  const blank = () => ({ v: 1, projects: [], main: '', setup: false, show: '', view: 'weeks', link: {} });
+  const blank = () => ({ v: 1, projects: [], tasks: [], main: '', setup: false, show: '', view: 'weeks', link: {} });
   const readOwn = () => read(KEYS.own, (s) => isObj(s) && s.v === 1 && Array.isArray(s.projects)
     && s.projects.every((p) => isObj(p) && p.id && Array.isArray(p.steps)));
   function tidy(s) {
     s = Object.assign(blank(), s);
     s.link = Object.assign({ shared: false, leads: false, cycle: '', extra: [], sent: {}, old: [] }, s.link);
+    if (!Array.isArray(s.tasks)) s.tasks = [];
     s.projects.forEach((p) => { p.ticks = p.ticks || {}; p.notes = p.notes || {}; p.start = p.start || ''; p.plan = isObj(p.plan) ? p.plan : {}; });
     return s;
   }
@@ -86,6 +88,9 @@ window.PM = (() => {
 
   // ---- Looking things up ----
   const project = (id) => S.projects.find((p) => p.id === id);
+  // Tasks live in a project, or in the list of one-off tasks, which is not a project and has no 100 days.
+  const ONE_OFF = 'one-off';
+  const holder = (id) => (id === ONE_OFF ? { id, title: '', start: '', steps: S.tasks } : project(id));
   const main = () => project(S.main);
   const useMain = (id) => { if (S.main !== id) S.link.extra = []; S.main = id; };
   const nextStep = (p) => p.steps.find((x) => !x.done) || null;
@@ -323,8 +328,8 @@ window.PM = (() => {
     change(() => { const i = S.projects.findIndex((p) => p.id === id); if (i < 0) return; gone = { i, main: S.main === id, p: S.projects.splice(i, 1)[0] }; if (gone.main) useMain(''); });
     return gone && (() => change(() => { S.projects.splice(gone.i, 0, gone.p); if (gone.main && !S.main) S.main = id; }));
   }
-  const addSteps = (pid, list) => change(() => { project(pid)?.steps.push(...list.map(newStep)); });
-  const withStep = (pid, sid, fn) => change(() => { const p = project(pid), i = p ? p.steps.findIndex((x) => x.id === sid) : -1; if (i >= 0) fn(p, i); });
+  const addSteps = (pid, list) => change(() => { holder(pid)?.steps.push(...list.map(newStep)); });
+  const withStep = (pid, sid, fn) => change(() => { const p = holder(pid), i = p ? p.steps.findIndex((x) => x.id === sid) : -1; if (i >= 0) fn(p, i); });
   const saveStep = (pid, sid, o) => withStep(pid, sid, (p, i) => { const f = newStep(o); Object.assign(p.steps[i], { part: f.part, text: f.text, mins: f.mins, due: f.due }); });
   // on: the day it was finished, or nothing to put it back.
   const finishStep = (pid, sid, on) => withStep(pid, sid, (p, i) => { p.steps[i].done = isDate(on) ? on : ''; });
@@ -336,8 +341,11 @@ window.PM = (() => {
   function removeStep(pid, sid) {
     let gone = null, at = 0;
     withStep(pid, sid, (p, i) => { at = i; gone = p.steps.splice(i, 1)[0]; });
-    return gone && (() => change(() => { project(pid)?.steps.splice(at, 0, gone); }));
+    return gone && (() => change(() => { holder(pid)?.steps.splice(at, 0, gone); }));
   }
+  const moveStep = (from, sid, to) => withStep(from, sid, (p, i) => { const q = holder(to); if (q) q.steps.push(p.steps.splice(i, 1)[0]); });
+  // One-off tasks still to do: the ones with a date first, soonest at the top.
+  const oneOffs = () => S.tasks.filter((x) => !x.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
   // ids = the unfinished steps in their new order. Finished steps keep their places.
   const orderSteps = (pid, ids) => change(() => {
     const p = project(pid);
@@ -358,7 +366,7 @@ window.PM = (() => {
   load();
   return { KEYS, iso, parseIso, isDate, today, addDays, dayDiff, clip, sameTitle, trues,
     get state() { return S; }, get issues() { return issues; }, get life() { return life; },
-    PLAN, partOf, setPlan, planDays, shown, doneDays, setDue,
+    ONE_OFF, holder, oneOffs, moveStep, PLAN, partOf, setPlan, planDays, shown, doneDays, setDue,
     project, main, nextStep, lastDay, dayNo, ticked, target, percent, sorted, readCycle, found,
     sync, readLife, settleExtra, replaceCycle, bringIn, startFresh, saveProject, setMain, setStart, setStatus, setOption, removeProject,
     addSteps, saveStep, finishStep, splitStep, removeStep, orderSteps, setDay };
