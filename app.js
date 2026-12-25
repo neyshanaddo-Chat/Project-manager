@@ -27,6 +27,8 @@
   const stepMeta = (x) => [minsText(x.mins), dueText(x.due)].filter(Boolean).join(' · ');
   const STATUS = { active: 'Active', paused: 'Paused', done: 'Done' };
 
+  const partName = (key) => PM.PLAN.flatMap((a) => a.parts).find((x) => x.key === key)?.name || 'Other tasks';
+
   // ---- Message at the bottom, with Undo ----
   let toastTimer = 0;
   function toast(text, undo) {
@@ -71,39 +73,43 @@
     const target = h('input', { type: 'date', value: p ? p.target : '' });
     const status = h('select', {}, Object.keys(STATUS).map((s) => h('option', { value: s, selected: p ? p.status === s : s === 'active' }, STATUS[s])));
     const hundred = h('input', { type: 'checkbox', checked: isMain, onchange: () => show() });
-    const start = h('input', { type: 'date', value: (p && p.start) || PM.today() });
-    const startRow = field('Day 1', start, 'Changing this keeps every tick and note on its own date.');
-    const swap = h('p', { class: 'muted small' }, other && other.id !== id ? other.title + ' is your main project now. It will stay in your list with its ticks and notes.' : '');
+    const start = h('input', { type: 'date', value: p ? p.start : PM.today() });
+    const swap = h('p', { class: 'muted small' }, other && other.id !== id ? other.title + ' is your main project now. It keeps its own 100 days, and Calendar and Mini Me will show this one instead.' : '');
     const targetHint = h('small', { class: 'muted' });
-    const show = () => { startRow.hidden = !hundred.checked; swap.hidden = !hundred.checked; targetHint.textContent = hundred.checked ? 'Leave this empty to use Day 100.' : 'Optional. It also shows in Calendar.'; };
+    const show = () => { swap.hidden = !hundred.checked; targetHint.textContent = hundred.checked ? 'Leave this empty to use Day 100.' : 'Optional. It also shows in Calendar.'; };
     show();
     popup(p ? 'Change project' : 'New project', (close) => [form(() => {
       if (!title.value.trim()) return 'Give it a name.';
       if (badDate(target)) return 'Check the target date.';
-      if (hundred.checked && (!start.value || badDate(start))) return 'Pick the date of day 1.';
+      if (badDate(start) || (hundred.checked && !start.value)) return 'Pick the date of day 1.';
       const saved = PM.saveProject(id, { title: title.value, why: why.value, target: target.value, status: status.value, hundred: hundred.checked, start: start.value });
       if (!saved) return notSaved;
       close();
       if (!p) location.hash = 'project-' + saved;
-    }, 'Save', field('Name', title), field('Why it matters', why), field('Target date', target), targetHint, field('Status', status),
-      h('label', { class: 'check' }, hundred, h('span', {}, 'This is my main 100-day project')), startRow, swap),
+    }, 'Save', field('Name', title), field('Why it matters', why), field('Day 1 of its 100 days', start, 'Leave empty to start later. Changing it keeps every day and note on its own date.'), field('Target date', target), targetHint, field('Status', status),
+      h('label', { class: 'check' }, hundred, h('span', {}, 'Main project, shown in Calendar and Mini Me')), swap),
     p && btn('Delete project', () => {
-      popup('Delete this project?', (shut) => [h('p', {}, p.title + ', its steps' + (PM.ticked(p).length ? ', ticked days' : '') + ' and notes will be deleted here. To keep them, mark it done or paused instead.'),
+      popup('Delete this project?', (shut) => [h('p', {}, p.title + ', its plan, tasks' + (PM.ticked(p).length ? ', done days' : '') + ' and notes will be deleted here. To keep them, mark it done or paused instead.'),
         isMain && h('p', {}, 'Its 100 days will also go from Calendar and Mini Me.'),
         h('div', { class: 'form-actions' }, btn('Delete it', () => { const undo = PM.removeProject(id); shut(); location.hash = 'projects'; toast('Deleted ' + p.title + '.', undo); }, 'solid'), btn('Keep it', shut))]);
     }, 'quiet')]);
   }
 
+  const taskCount = (p) => p.steps.length ? p.steps.filter((x) => x.done).length + ' of ' + plural(p.steps.length, 'task') + ' done' : 'No tasks yet';
+  const share = (list) => (list.length ? Math.round(100 * list.filter((x) => x.done).length / list.length) : 0);
+  const bar = (n, label) => h('div', { class: 'meter', role: 'img', 'aria-label': label }, h('i', { style: 'width:' + n + '%' }));
   function projectCard(p) {
-    const n = PM.nextStep(p), t = PM.target(p);
+    const n = PM.nextStep(p), t = PM.target(p), no = PM.dayNo(p, PM.today());
     return h('a', { class: 'card link', href: '#project-' + p.id },
-      h('div', { class: 'row' }, h('h3', {}, p.title), p.id === PM.state.main && h('span', { class: 'tag hundred' }, '100 days')),
-      p.status !== 'done' && h('p', {}, n ? ['Next: ' + n.text + ' ', h('b', {}, '(' + minsText(n.mins) + ')')] : 'No next step yet'),
-      h('p', { class: 'muted small' }, [PM.percent(p) + '%', t && 'target ' + day(t)].filter(Boolean).join(' · ')));
+      h('div', { class: 'row' }, h('h3', {}, p.title), p.id === PM.state.main && h('span', { class: 'tag on' }, 'Main')),
+      p.status !== 'done' && h('p', {}, n ? ['Next: ' + n.text + ' ', h('b', {}, '(' + minsText(n.mins) + ')')] : 'No next task yet'),
+      bar(share(p.steps), taskCount(p)),
+      h('p', { class: 'muted small' }, [taskCount(p), no && 'day ' + no + ' of 100', t && 'target ' + day(t)].filter(Boolean).join(' · ')));
   }
   function drawProjects(el) {
     const list = PM.sorted();
-    el.append(h('div', { class: 'row head' }, h('h2', {}, 'Projects'), btn('+ Project', () => editProject(), 'solid')));
+    el.append(h('div', { class: 'row head' }, h('h2', {}, 'Project planner'), btn('+ Project', () => editProject(), 'solid')),
+      h('p', { class: 'muted' }, 'Open a project to break it down into design, security, backups and what it does.'));
     if (!list.length) el.append(h('p', { class: 'muted' }, 'No projects yet. Add one, big or small.'));
     Object.keys(STATUS).forEach((s) => {
       const some = list.filter((p) => p.status === s);
@@ -111,100 +117,111 @@
     });
   }
 
-  // ---- One project and its steps ----
+  // ---- One project: its plan by part, or its tasks in the order to do them ----
+  let tab = 'plan';
   function drawProject(el, id) {
     const p = PM.project(id);
     if (!p) { el.append(h('p', {}, 'This project isn\'t here any more.'), h('a', { class: 'btn', href: '#projects' }, 'All projects')); return; }
     const open = p.steps.filter((x) => !x.done), done = p.steps.filter((x) => x.done), t = PM.target(p);
     el.append(h('a', { class: 'back', href: '#projects' }, '‹ Projects'),
       h('section', { class: 'card' }, h('div', { class: 'row' }, h('h2', {}, p.title), btn('Change', () => editProject(id))),
-      p.why && h('p', {}, p.why),
-      h('p', { class: 'muted' }, [t && 'Target ' + day(t), open.length && plural(open.length, 'step') + ' left, ' + minsText(open.reduce((a, x) => a + x.mins, 0))].filter(Boolean).join(' · ')),
-      h('div', { class: 'segmented full', role: 'group', 'aria-label': 'Status' }, Object.keys(STATUS).map((s) =>
-        h('button', { type: 'button', class: p.status === s ? 'active' : '', 'aria-pressed': String(p.status === s), onclick: () => { PM.setStatus(id, s); refresh(); } }, STATUS[s]))),
-      PM.state.main === id && h('div', { class: 'form-actions' }, h('a', { class: 'btn', href: '#hundred' }, 'Open the 100 days'))));
-    const list = h('ol', { class: 'steps', 'aria-label': 'Steps, first one is next' }, open.map((x, i) => stepRow(p, x, i)));
+        p.why && h('p', {}, p.why), bar(share(p.steps), taskCount(p)),
+        h('p', { class: 'muted' }, [taskCount(p), open.length && minsText(open.reduce((a, x) => a + x.mins, 0)) + ' left', t && 'target ' + day(t)].filter(Boolean).join(' · ')),
+        h('div', { class: 'segmented full', role: 'group', 'aria-label': 'Status' }, Object.keys(STATUS).map((s) =>
+          h('button', { type: 'button', class: p.status === s ? 'active' : '', 'aria-pressed': String(p.status === s), onclick: () => { PM.setStatus(id, s); refresh(); } }, STATUS[s]))),
+        h('div', { class: 'form-actions' }, h('a', { class: 'btn', href: '#hundred-' + id }, p.start ? 'See its 100 days' : 'Start its 100 days'))),
+      segment('Show', tab, { plan: 'Plan', order: 'Order to do' }, (v) => { tab = v; }, 'full'));
+    if (tab === 'plan') { el.append(...PM.PLAN.map((a) => areaCard(p, a))); return; }
+    const list = h('ol', { class: 'steps', 'aria-label': 'Tasks, first one is next' }, open.map((x, i) => stepRow(p, x, i)));
     dragging(list, (ids) => { PM.orderSteps(id, ids); refresh(); });
-    el.append(h('section', { class: 'card' }, h('h2', {}, 'Steps'), open.length ? list : h('p', { class: 'muted' }, 'No steps left. Add one small thing to do next.')), addStepForm(p));
+    el.append(h('section', { class: 'card' }, h('h2', {}, 'Order to do'), h('p', { class: 'muted small' }, 'Drag the dots to change the order. The first one is your next small step.'),
+      open.length ? list : h('p', { class: 'muted' }, 'No tasks left. Add one small thing to do next.'), h('div', { class: 'form-actions' }, btn('+ Task', () => editStep(id, ''), 'solid'))));
     if (done.length) {
-      el.append(h('details', { class: 'card finished', open: openDone, ontoggle: (e) => { openDone = e.target.open; } }, h('summary', {}, plural(done.length, 'finished step')),
-        h('ul', { class: 'steps' }, done.map((x) => h('li', { class: 'step' }, h('div', { class: 'step-main' }, h('span', { class: 'step-text' }, x.text), h('small', { class: 'muted' }, 'Finished ' + day(x.done))),
-          btn('Put back', () => { PM.finishStep(id, x.id, false); refresh(); }))))));
+      el.append(h('details', { class: 'card finished', open: openDone, ontoggle: (e) => { openDone = e.target.open; } }, h('summary', {}, plural(done.length, 'finished task')),
+        h('ul', { class: 'steps' }, done.map((x) => doneRow(p, x)))));
     }
   }
+  const doneRow = (p, x) => h('li', { class: 'step did' }, h('div', { class: 'step-main' }, h('span', { class: 'step-text' }, '✓ ' + x.text), h('small', { class: 'muted' }, 'Finished ' + day(x.done))),
+    btn('Put back', () => { PM.finishStep(p.id, x.id, ''); refresh(); }, '', { 'aria-label': 'Put back: ' + x.text }));
+
+  // Which parts are open is remembered while the app is open. At first, the one with your next task is.
+  const openParts = {};
+  function areaCard(p, a) {
+    const mine = p.steps.filter((x) => a.parts.some((q) => q.key === PM.partOf(x))), n = PM.nextStep(p);
+    return h('section', { class: 'card area' }, h('div', { class: 'row' }, h('h2', {}, a.name), mine.length > 0 && h('span', { class: 'tag' + (mine.every((x) => x.done) ? ' on' : '') }, mine.filter((x) => x.done).length + ' of ' + mine.length + ' done')),
+      a.parts.map((q) => {
+        const key = p.id + q.key, tasks = mine.filter((x) => PM.partOf(x) === q.key), left = tasks.filter((x) => !x.done).length, note = p.plan[q.key] || '';
+        const isOpen = key in openParts ? openParts[key] : !!n && PM.partOf(n) === q.key, ideas = q.ideas.filter(([text]) => !tasks.some((x) => x.text === text));
+        return h('details', { class: 'bit', open: isOpen, 'data-part': q.key, ontoggle: (e) => { openParts[key] = e.target.open; } },
+          h('summary', {}, h('span', { class: 'bit-head' }, h('b', {}, q.name), h('small', {}, note || q.ask)), h('span', { class: 'count' }, tasks.length ? (left ? left + ' to do' : 'Done ✓') : note ? 'Written' : 'Empty')),
+          h('div', { class: 'bit-body' },
+            q.key !== 'other' && h('button', { type: 'button', class: 'decision', onclick: () => editPlan(p.id, q) }, note ? [h('span', {}, note), h('small', {}, 'Tap to change')] : h('span', { class: 'muted' }, q.ask + ' Tap to write it down.')),
+            tasks.length > 0 && h('ul', { class: 'steps' }, tasks.map((x) => (x.done ? doneRow(p, x) : planRow(p, x, x === n)))),
+            ideas.length > 0 && h('div', { class: 'ideas' }, h('small', { class: 'muted' }, 'Ideas to add'), ideas.map(([text, mins]) => btn('+ ' + text + ', ' + mins + ' min', () => { openParts[key] = true; if (!PM.addSteps(p.id, [{ text, mins, part: q.key }])) toast(notSaved); refresh(); }, 'small idea'))),
+            h('div', { class: 'form-actions' }, btn('+ Task', () => { openParts[key] = true; editStep(p.id, '', { part: q.key }); }, 'solid', { 'aria-label': 'Add a task to ' + q.name }))));
+      }));
+  }
+  function editPlan(pid, q) {
+    const text = h('textarea', { rows: 5, maxLength: 2000, value: PM.project(pid).plan[q.key] || '' });
+    popup(q.name, (close) => form(() => { if (!PM.setPlan(pid, q.key, text.value)) return notSaved; close(); }, 'Save', field(q.ask, text)));
+  }
+  const taskButton = (p, x, extra) => h('button', { type: 'button', class: 'plain', onclick: () => editStep(p.id, x.id), 'aria-label': 'Change ' + x.text }, extra, h('span', { class: 'step-text' }, x.text), h('small', { class: 'muted' }, stepMeta(x)));
+  const splitBtn = (p, x) => x.mins > 30 && btn('Over 30 min. Split it?', () => splitStep(p.id, x.id), 'small');
+  const planRow = (p, x, next) => h('li', { class: 'step' + (next ? ' next' : '') }, h('div', { class: 'step-main' }, taskButton(p, x, next && h('small', { class: 'next-label' }, 'Next')), splitBtn(p, x)),
+    btn('Done', () => finish(p.id, x.id), next ? 'solid' : '', { 'aria-label': 'Done: ' + x.text }));
   let openDone = false;
   function stepRow(p, x, i) {
     return h('li', { class: 'step' + (i ? '' : ' next'), 'data-id': x.id },
       h('button', { type: 'button', class: 'handle', 'aria-label': 'Move ' + x.text + '. Drag, or use the up and down arrow keys.' }, '⠿'),
       h('div', { class: 'step-main' },
-        h('button', { type: 'button', class: 'plain', onclick: () => editStep(p.id, x.id), 'aria-label': 'Change ' + x.text }, i === 0 && h('small', { class: 'next-label' }, 'Next'), h('span', { class: 'step-text' }, x.text), h('small', { class: 'muted' }, stepMeta(x))),
-        x.mins > 30 && btn('Over 30 min. Split it?', () => splitStep(p.id, x.id), 'small')),
+        taskButton(p, x, h('small', { class: i ? 'muted' : 'next-label' }, (i ? '' : 'Next · ') + partName(PM.partOf(x)))), splitBtn(p, x)),
       btn('Done', () => finish(p.id, x.id), i ? '' : 'solid', { 'aria-label': 'Done: ' + x.text }));
   }
   const minsInput = (v) => h('input', { type: 'number', min: 1, max: 600, inputMode: 'numeric', value: v });
   const minsOk = (i) => +i.value >= 1 && +i.value <= 600;
-  let draft = { pid: '', text: '', mins: 10, due: '' }; // a half-typed step survives the screen redrawing
-  function addStepForm(p) {
-    if (draft.pid !== p.id) draft = { pid: p.id, text: '', mins: 10, due: '' };
-    const text = h('input', { id: 'newStep', maxLength: 200, value: draft.text, placeholder: 'A small step', autocomplete: 'off', oninput: () => { draft.text = text.value; } });
-    const mins = minsInput(draft.mins), due = h('input', { type: 'date', value: draft.due, oninput: () => { draft.due = due.value; } });
-    mins.addEventListener('input', () => { draft.mins = mins.value; });
-    const error = h('p', { class: 'error', role: 'alert' });
-    return h('form', { class: 'form card add', novalidate: true, onsubmit: (e) => {
-      e.preventDefault();
-      const problem = !text.value.trim() ? 'Write the step first.' : !minsOk(mins) ? 'How many minutes? 1 to 600.' : badDate(due) ? 'Check the due date.' : '';
-      if (problem) { error.textContent = problem; return; }
-      if (!PM.addSteps(p.id, [{ text: text.value, mins: mins.value, due: due.value }])) { error.textContent = notSaved; return; }
-      const big = +mins.value > 30;
-      draft = { pid: p.id, text: '', mins: 10, due: '' };
-      refresh();
-      if (big) splitStep(p.id, PM.project(p.id).steps.slice(-1)[0].id); else $('newStep')?.focus({ preventScroll: true });
-    } }, field('New step', text), h('div', { class: 'two' }, field('Minutes', mins), field('Due (optional)', due)), error, h('button', { type: 'submit', class: 'btn solid' }, 'Add step'));
-  }
-  function editStep(pid, sid) {
-    const x = PM.project(pid)?.steps.find((s) => s.id === sid);
+  // A new task when sid is empty. preset: { part, due }
+  function editStep(pid, sid, preset) {
+    const x = sid ? PM.project(pid)?.steps.find((s) => s.id === sid) : Object.assign({ text: '', mins: 10, due: '', part: 'other' }, preset);
     if (!x) return;
     const text = h('textarea', { maxLength: 200, rows: 2, value: x.text }), mins = minsInput(x.mins), due = h('input', { type: 'date', value: x.due });
-    popup('Change step', (close) => [form(() => {
-      if (!text.value.trim()) return 'Write the step first.';
+    const part = h('select', {}, PM.PLAN.map((a) => h('optgroup', { label: a.name }, a.parts.map((q) => h('option', { value: q.key, selected: q.key === PM.partOf(x) }, q.name)))));
+    popup(sid ? 'Change task' : 'New task', (close) => [form(() => {
+      if (!text.value.trim()) return 'Write the task first.';
       if (!minsOk(mins)) return 'How many minutes? 1 to 600.';
-      if (badDate(due)) return 'Check the due date.';
-      if (!PM.saveStep(pid, sid, { text: text.value, mins: mins.value, due: due.value })) return notSaved;
-      close();
-    }, 'Save', field('Step', text), h('div', { class: 'two' }, field('Minutes', mins), field('Due (optional)', due))),
-    h('div', { class: 'form-actions' }, btn('Split into smaller steps', () => splitStep(pid, sid), 'quiet'),
-      btn('Delete step', () => { const undo = PM.removeStep(pid, sid); close(); toast('Step deleted.', undo); }, 'quiet'))]);
+      if (badDate(due)) return 'Check the date.';
+      const o = { text: text.value, mins: mins.value, due: due.value, part: part.value };
+      if (!(sid ? PM.saveStep(pid, sid, o) : PM.addSteps(pid, [o]))) return notSaved;
+      if (!sid && +mins.value > 30) splitStep(pid, PM.project(pid).steps.slice(-1)[0].id); else close();
+    }, sid ? 'Save' : 'Add task', field('Task', text), h('div', { class: 'two' }, field('Minutes', mins), field('Day to do it (optional)', due)), field('Part of the plan', part)),
+    sid && h('div', { class: 'form-actions' }, btn('Split into smaller tasks', () => splitStep(pid, sid), 'quiet'),
+      btn('Delete task', () => { const undo = PM.removeStep(pid, sid); close(); toast('Task deleted.', undo); }, 'quiet'))]);
   }
   function splitStep(pid, sid) {
     const x = PM.project(pid)?.steps.find((s) => s.id === sid);
     if (!x) return;
     const count = Math.min(8, Math.max(2, Math.ceil(x.mins / 30))), box = h('div', { class: 'parts' });
     const add = (text, m) => {
-      const row = h('div', { class: 'part' }, h('input', { maxLength: 200, value: text, 'aria-label': 'Step' }), Object.assign(minsInput(m), { ariaLabel: 'Minutes' }),
+      const row = h('div', { class: 'part' }, h('input', { maxLength: 200, value: text, 'aria-label': 'Task' }), Object.assign(minsInput(m), { ariaLabel: 'Minutes' }),
         h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Remove this part', onclick: () => row.remove() }, '×'));
       box.append(row);
     };
     for (let i = 0; i < count; i++) add(PM.clip(x.text, 185) + ', part ' + (i + 1), Math.max(1, Math.round(x.mins / count)));
-    popup('Split into smaller steps', (close) => [h('p', {}, 'Small steps are easier to start. ' + x.text + ' is ' + minsText(x.mins) + '. Reword these so each one is a clear thing to do.'), form(() => {
+    popup('Split into smaller tasks', (close) => [h('p', {}, 'Small tasks are easier to start. ' + x.text + ' is ' + minsText(x.mins) + '. Reword these so each one is a clear thing to do.'), form(() => {
       const parts = [...box.children].map((r) => ({ text: r.children[0].value, mins: r.children[1].value })).filter((r) => r.text.trim());
-      if (!parts.length) return 'Write at least one step.';
-      if (parts.some((r) => !(+r.mins >= 1 && +r.mins <= 600))) return 'Each step needs its minutes, 1 to 600.';
+      if (!parts.length) return 'Write at least one task.';
+      if (parts.some((r) => !(+r.mins >= 1 && +r.mins <= 600))) return 'Each task needs its minutes, 1 to 600.';
       if (!PM.splitStep(pid, sid, parts)) return notSaved;
       close();
     }, 'Split it', box, btn('+ Another part', () => add('', 10), 'small'))]);
   }
 
-  // Finishing a step. On the 100-day project it offers to tick today, and never does it by itself.
-  function finish(pid, sid) {
-    if (!PM.finishStep(pid, sid, true)) { toast(notSaved); return; }
-    const p = PM.project(pid), t = PM.today(), n = PM.nextStep(p), no = pid === PM.state.main ? PM.dayNo(p, t) : 0;
+  // Finishing a task makes that day green on its project's 100 days.
+  function finish(pid, sid, on) {
+    const d = on || PM.today();
+    if (!PM.finishStep(pid, sid, d)) { toast(notSaved); return; }
+    const p = PM.project(pid), n = PM.nextStep(p), no = PM.dayNo(p, d);
     refresh();
-    const undo = () => PM.finishStep(pid, sid, false);
-    if (!no || p.ticks[t]) { toast(n ? 'Done. Next: ' + n.text + ' (' + minsText(n.mins) + ')' : 'Done. That was the last step.', undo); return; }
-    popup('Step done', (close) => [h('p', {}, 'Tick today too? It\'s day ' + no + ' of 100.'),
-      h('div', { class: 'form-actions' }, btn('Tick day ' + no, () => { PM.setDay(t, true); close(); toast('Day ' + no + ' ticked.'); }, 'solid'), btn('Not now', close),
-        btn('Undo the step', () => { undo(); close(); }, 'quiet')),
-      n && h('p', { class: 'muted' }, 'Next small step: ' + n.text + ' (' + minsText(n.mins) + ')')]);
+    toast('Done.' + (no ? ' Day ' + no + ' is green.' : '') + (n ? ' Next: ' + n.text + ' (' + minsText(n.mins) + ')' : ' That was the last task.'), () => PM.finishStep(pid, sid, ''));
   }
 
   // ---- Drag to reorder (touch, mouse or arrow keys on the handle) ----
@@ -268,9 +285,9 @@
       const n = PM.nextStep(lead), later = lead.steps.filter((x) => !x.done && x !== n).slice(0, 2);
       first.append(yard(n ? [h('p', { class: 'small' }, 'Our next small step'), h('h2', {}, n.text), h('p', { class: 'time' }, h('b', {}, minsText(n.mins)), n.due && h('span', { class: 'small' }, dueText(n.due))),
         h('div', { class: 'form-actions' }, btn('Done', () => finish(lead.id, n.id), 'solid big'), n.mins > 30 && btn('Split it', () => splitStep(lead.id, n.id)))]
-        : [h('h2', {}, 'What\'s one small thing we could do next?'), h('div', { class: 'form-actions' }, h('a', { class: 'btn solid', href: '#project-' + lead.id }, 'Add a step'))],
+        : [h('h2', {}, 'What\'s one small thing we could do next?'), h('div', { class: 'form-actions' }, h('a', { class: 'btn solid', href: '#project-' + lead.id }, 'Add a task'))],
       'For ' + lead.title + (lead.why ? '. ' + lead.why : '')));
-      if (later.length) left.append(h('section', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'After that'), h('a', { class: 'more', href: '#project-' + lead.id }, 'All steps')),
+      if (later.length) left.append(h('section', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'After that'), h('a', { class: 'more', href: '#project-' + lead.id }, 'All tasks')),
         h('ol', { class: 'after' }, later.map((x) => h('li', {}, h('span', {}, x.text), h('small', {}, minsText(x.mins)))))));
     } else first.append(h('section', { class: 'card' }, h('h3', {}, 'Nothing is active right now'), h('p', {}, 'That\'s fine. Pick a project when you\'re ready.'), h('div', { class: 'form-actions' }, h('a', { class: 'btn', href: '#projects' }, 'See projects'))));
     if (p && p.start) right.append(hundredCard(p), yearCard(p));
@@ -279,7 +296,7 @@
     if (rest.length) {
       left.append(h('h3', { class: 'sub-heading' }, 'Smaller projects'), ...rest.map((x) => {
         const n = PM.nextStep(x);
-        return h('div', { class: 'card row' }, h('a', { class: 'step-main plain', href: '#project-' + x.id }, h('small', { class: 'muted' }, x.title), h('b', {}, n ? n.text : 'Add a next step'), n && h('small', {}, stepMeta(n))),
+        return h('div', { class: 'card row' }, h('a', { class: 'step-main plain', href: '#project-' + x.id }, h('small', { class: 'muted' }, x.title), h('b', {}, n ? n.text : 'Add a next task'), n && h('small', {}, stepMeta(n))),
           n && btn('Done', () => finish(x.id, n.id), '', { 'aria-label': 'Done: ' + n.text }));
       }));
     }
@@ -287,16 +304,15 @@
   }
   // Mini Me in his backyard, saying what is next. The pictures come from his app.
   const yard = (said, below) => h('section', { class: 'yard' }, h('img', { class: 'him', src: 'art/mini-me.svg', alt: 'Mini Me' }), h('div', { class: 'say' }, said), below && h('p', { class: 'yard-for' }, below));
-  const stat = (n, label) => h('div', { class: 'stat' }, h('b', {}, String(n)), h('span', {}, label));
   function hundredCard(p) {
-    const t = PM.today(), n = PM.dayDiff(p.start, t) + 1, count = PM.ticked(p).length, on = !!p.ticks[t], monday = PM.addDays(t, -((PM.parseIso(t).getDay() + 6) % 7));
+    const t = PM.today(), n = PM.dayDiff(p.start, t) + 1, count = PM.ticked(p).length, on = !!PM.doneDays(p)[t], monday = PM.addDays(t, -((PM.parseIso(t).getDay() + 6) % 7));
     return h('section', { class: 'card days' }, h('div', { class: 'row' }, h('h2', {}, p.title), p.status !== 'active' && h('span', { class: 'tag' }, STATUS[p.status])),
       n < 1 ? h('p', {}, 'Day 1 is ' + day(p.start) + ', in ' + plural(1 - n, 'day') + '.')
-        : n > 100 ? h('p', {}, 'The 100 days finished ' + day(PM.lastDay(p)) + '. You ticked ' + plural(count, 'day') + '.')
-          : [h('div', { class: 'cycle-head' }, ring(count), h('div', {}, h('p', { class: 'daynow' }, 'Day ' + n + ' of 100'), h('p', { class: 'muted' }, plural(100 - n, 'day') + ' left'), h('p', { class: 'muted' }, plural(count, 'day') + ' ticked'))),
+        : n > 100 ? h('p', {}, 'The 100 days finished ' + day(PM.lastDay(p)) + '. ' + plural(count, 'day') + ' done.')
+          : [h('div', { class: 'cycle-head' }, ring(count), h('div', {}, h('p', { class: 'daynow' }, 'Day ' + n + ' of 100'), h('p', { class: 'muted' }, plural(100 - n, 'day') + ' left'), h('p', { class: 'muted' }, plural(count, 'day') + ' done'))),
             h('p', { class: 'week-label' }, 'This week'), h('div', { class: 'weeks week-now' }, WEEK.map((d) => h('span', { class: 'dow' }, d)), WEEK.map((_, i) => { const d = PM.addDays(monday, i); return PM.dayNo(p, d) ? cell(p, d) : h('span'); }))],
-      h('div', { class: 'form-actions' }, n >= 1 && n <= 100 && btn(on ? 'Today is ticked ✓' : 'Tick today', () => { on ? editDay(t) : (PM.setDay(t, true), refresh(), toast('Day ' + n + ' ticked.', () => PM.setDay(t, false))); }, on ? '' : 'solid'),
-        h('a', { class: 'btn', href: '#hundred' }, 'All 100 days')));
+      h('div', { class: 'form-actions' }, n >= 1 && n <= 100 && btn(on ? 'Today is done ✓' : 'Open today', () => editDay(p.id, t), on ? '' : 'solid'),
+        h('a', { class: 'btn', href: '#hundred-' + p.id }, 'All 100 days')));
   }
   const ring = (n) => h('div', { class: 'cycle-ring', style: '--done:' + n + '%', role: 'img', 'aria-label': n + '% complete' }, h('b', {}, n + '%'));
   // Three 100-day projects with a break of up to 14 days after the first two, and the rest of the year free.
@@ -307,11 +323,12 @@
       h('dl', { class: 'plan' }, h('dt', {}, 'Now'), h('dd', {}, p.title + ', until ' + day(PM.lastDay(p))), h('dt', {}, 'Then'), h('dd', {}, 'A 1 to 2 week break to reflect and pick the next one'), h('dt', {}, 'After three'), h('dd', {}, 'Holiday and family, once your money and project goals are met')));
   }
   const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  function cell(p, d) {
-    const t = PM.today(), n = PM.dayNo(p, d), on = !!p.ticks[d], when = d < t ? 'past' : d === t ? 'today' : 'future';
-    return h('button', { type: 'button', class: 'cell ' + when + (on ? ' on' : ''), disabled: when === 'future', onclick: () => editDay(d),
-      'aria-label': 'Day ' + n + ', ' + day(d) + (on ? ', ticked' : '') + (p.notes[d] ? ', has a note' : '') },
-    h('b', {}, String(n)), h('small', {}, day(d, { day: 'numeric', month: 'short' })), p.notes[d] && h('i', { class: 'note-dot' }));
+  // Green: a task was done. Yellow: the day has gone and nothing was. Today is outlined until something is done.
+  function cell(p, d, done = PM.doneDays(p)) {
+    const t = PM.today(), n = PM.dayNo(p, d), on = !!done[d], when = d < t ? 'past' : d === t ? 'today' : 'future', plan = p.steps.filter((x) => !x.done && x.due === d).length;
+    return h('button', { type: 'button', class: 'cell ' + when + (on ? ' on' : ''), onclick: () => editDay(p.id, d),
+      'aria-label': 'Day ' + n + ', ' + day(d) + (on ? ', task done' : when === 'past' ? ', nothing done' : '') + (plan ? ', ' + plural(plan, 'task') + ' planned' : '') + (p.notes[d] ? ', has a note' : '') },
+    h('b', {}, String(n)), h('small', {}, day(d, { day: 'numeric', month: 'short' })), plan > 0 && h('i', { class: 'plan-dot' }), p.notes[d] && h('i', { class: 'note-dot' }));
   }
   function welcome() {
     const list = PM.found();
@@ -346,41 +363,75 @@
     popup('Bring in your 100-day project', (close) => [foundList(list), form(() => {
       if (!date.value || badDate(date)) return 'Pick the date of day 1.';
       if (!PM.bringIn(picked(), date.value)) return notSaved;
-      close(); location.hash = 'home'; toast('Brought in. Now add one small step.');
+      close(); location.hash = 'home'; toast('Brought in. Now add one small task.');
     }, 'Bring it in', picks.length > 1 && h('fieldset', {}, h('legend', {}, 'Which one is right?'), picks.map((f, i) => h('label', { class: 'check' }, radios[i], h('span', {}, f.title + ', ' + (f.start ? 'day 1 on ' + day(f.start) : 'no start date') + ' (' + f.from + ')')))),
       field('Day 1', date), effect)]);
   }
 
-  // ---- The 100 days ----
+  // ---- The 100 days, for whichever project you pick ----
+  const picker = (now) => h('nav', { class: 'picker', 'aria-label': 'Project' }, PM.sorted().filter((x) => x.status !== 'done' || x.start).map((x) =>
+    h('a', { class: 'btn' + (x.id === now ? ' solid' : ''), href: '#hundred-' + x.id, 'aria-current': x.id === now ? 'true' : null }, x.title)));
   function drawHundred(el) {
-    const p = PM.main();
-    if (!p || !p.start) { el.append(h('section', { class: 'card' }, h('h2', {}, '100 days'), h('p', {}, 'Pick a main project to start its 100 days.'), h('div', { class: 'form-actions' }, btn('New 100-day project', () => editProject('', { hundred: true }), 'solid'), PM.state.projects.length > 0 && h('a', { class: 'btn', href: '#settings' }, 'Pick one I have')))); return; }
-    const t = PM.today(), n = PM.dayDiff(p.start, t) + 1, count = PM.ticked(p).length, view = PM.state.view;
-    el.append(h('section', { class: 'card big-ring' }, h('div', { class: 'cycle-head' }, ring(count), h('div', {}, h('h2', {}, n < 1 ? 'Starts ' + day(p.start) : n > 100 ? 'Finished ' + day(PM.lastDay(p)) : 'Day ' + n + ' of 100'), h('p', {}, p.title),
-      h('p', { class: 'muted' }, [n >= 1 && n <= 100 && plural(100 - n, 'day') + ' left', plural(count, 'day') + ' ticked'].filter(Boolean).join(', ')), h('p', { class: 'muted small' }, day(p.start) + ' to ' + day(PM.lastDay(p)))))));
-    const box = h('section', { class: 'card' }, h('h2', {}, 'Your 100 days'), viewPicker(), h('p', { class: 'muted small' }, 'Tap today or a past day to tick it or add a note. A dot means it has a note.'));
+    const p = PM.shown();
+    if (!p) { el.append(h('section', { class: 'card' }, h('h2', {}, '100 days'), h('p', {}, 'Every project can have its own 100 days. Add your first one.'), h('div', { class: 'form-actions' }, btn('New project', () => editProject('', { hundred: true }), 'solid')))); return; }
+    el.append(h('div', { class: 'stack' }, h('h2', {}, '100 days'), picker(p.id)));
+    if (!p.start) {
+      const start = h('input', { type: 'date', value: PM.today() });
+      el.append(h('section', { class: 'card' }, h('h2', {}, p.title), form(() => {
+        if (!start.value || badDate(start)) return 'Pick the date of day 1.';
+        if (!PM.setStart(p.id, start.value)) return notSaved;
+        refresh();
+      }, 'Start its 100 days', field('Day 1', start))), tasksCard(p));
+      return;
+    }
+    const t = PM.today(), n = PM.dayDiff(p.start, t) + 1, done = PM.doneDays(p), count = PM.ticked(p).length, view = PM.state.view, isMain = p.id === PM.state.main;
+    el.append(h('section', { class: 'card' }, h('div', { class: 'cycle-head' }, ring(count), h('div', {}, h('h2', {}, n < 1 ? 'Starts ' + day(p.start) : n > 100 ? 'Finished ' + day(PM.lastDay(p)) : 'Day ' + n + ' of 100'), h('p', {}, p.title),
+      h('p', { class: 'muted' }, [n >= 1 && n <= 100 && plural(100 - n, 'day') + ' left', plural(count, 'day') + ' done'].filter(Boolean).join(', ')), h('p', { class: 'muted small' }, day(p.start) + ' to ' + day(PM.lastDay(p)))))));
+    el.append(tasksCard(p));
+    const key = (cls, text) => h('span', {}, h('i', { class: 'key ' + cls }), text);
+    const box = h('section', { class: 'card' }, h('h2', {}, 'Its 100 days'), viewPicker(), h('div', { class: 'keys' }, key('done', 'Task done'), key('none', 'Nothing done'), key('now', 'Today'), key('come', 'To come'), key('has', 'Task planned')),
+      h('p', { class: 'muted small' }, 'Tap any day to see its tasks, finish one or write a note.'));
     el.append(box);
     if (view !== 'grid') {
       const offset = (PM.parseIso(p.start).getDay() + 6) % 7; // Monday first
       box.append(h('div', { class: 'weeks' }, WEEK.map((d) => h('span', { class: 'dow' }, d)),
-        Array.from({ length: offset }, () => h('span')), Array.from({ length: 100 }, (_, i) => cell(p, PM.addDays(p.start, i)))));
+        Array.from({ length: offset }, () => h('span')), Array.from({ length: 100 }, (_, i) => cell(p, PM.addDays(p.start, i), done))));
     }
-    if (view !== 'weeks') box.append(h('div', { class: 'grid100' }, Array.from({ length: 100 }, (_, i) => cell(p, PM.addDays(p.start, i)))));
-    box.append(h('h3', {}, 'Colour'), colourPicker());
-    el.append(yearCard(p));
+    if (view !== 'weeks') box.append(h('div', { class: 'grid100' }, Array.from({ length: 100 }, (_, i) => cell(p, PM.addDays(p.start, i), done))));
+    if (isMain) el.append(yearCard(p));
+    else el.append(h('section', { class: 'card' }, h('p', {}, 'Calendar and Mini Me show one project\'s 100 days: ' + (PM.main() ? PM.main().title + '.' : 'none yet.')), h('div', { class: 'form-actions' }, btn('Show this one instead', () => { PM.setMain(p.id); refresh(); toast('Calendar and Mini Me now show ' + p.title + '.'); }))));
   }
-  const segment = (label, value, options, pick) => h('div', { class: 'segmented', role: 'group', 'aria-label': label }, Object.entries(options).map(([v, text]) =>
+  // What the planner still has to do, by part, beside the days.
+  function tasksCard(p) {
+    const open = p.steps.filter((x) => !x.done), t = PM.today(), n = PM.nextStep(p), loose = open.filter((x) => !x.due || x.due < t).length;
+    const row = (x) => h('li', { class: 'step' + (x === n ? ' next' : '') }, h('div', { class: 'step-main' }, taskButton(p, x, h('small', { class: x === n ? 'next-label' : 'muted' }, (x === n ? 'Next · ' : '') + partName(PM.partOf(x)))), splitBtn(p, x)),
+      btn('Done', () => finish(p.id, x.id), x === n ? 'solid' : '', { 'aria-label': 'Done: ' + x.text }));
+    return h('section', { class: 'card' }, h('div', { class: 'row' }, h('h2', {}, 'Tasks to do'), h('a', { class: 'more', href: '#project-' + p.id }, 'Open the planner')),
+      !open.length && h('p', { class: 'muted' }, p.steps.length ? 'Everything in the plan is done.' : 'Nothing yet. Break this project down in the planner and its tasks show here.'),
+      p.start && PM.lastDay(p) >= t && loose > 0 && [h('p', { class: 'muted small' }, plural(loose, 'task') + (loose === 1 ? ' has' : ' have') + ' no day to come.'), h('div', { class: 'form-actions' }, btn('Plan one task a day', () => { const r = PM.planDays(p.id); refresh(); if (r) toast(plural(r.n, 'task') + ' planned, one a day.', r.undo); }, 'solid'))],
+      h('ul', { class: 'steps' }, open.slice(0, 3).map(row)),
+      open.length > 3 && h('details', { open: moreTasks, ontoggle: (e) => { moreTasks = e.target.open; } }, h('summary', {}, plural(open.length - 3, 'more task')), h('ul', { class: 'steps' }, open.slice(3).map(row))));
+  }
+  let moreTasks = false;
+  const segment = (label, value, options, pick, cls) => h('div', { class: 'segmented ' + (cls || ''), role: 'group', 'aria-label': label }, Object.entries(options).map(([v, text]) =>
     h('button', { type: 'button', class: v === value ? 'active' : '', 'aria-pressed': String(v === value), onclick: () => { pick(v); refresh(); } }, text)));
   const viewPicker = () => segment('100-day view', PM.state.view, { weeks: 'Weeks', grid: 'Grid', both: 'Both' }, (v) => PM.setOption('view', v));
-  const COLOURS = { Green: '#22a155', Yellow: '#ffd43b', Orange: '#f08c2e', Red: '#d6321f', Pink: '#e0639b', Purple: '#8a63d2', Blue: '#2f6bde' };
-  const colourPicker = () => h('div', { class: 'swatches', role: 'group', 'aria-label': '100-day colour' }, Object.entries(COLOURS).map(([name, c]) =>
-    h('button', { type: 'button', class: 'swatch', style: 'background:' + c, 'aria-label': name, 'aria-pressed': String(PM.state.colour === c), onclick: () => { PM.setOption('colour', c); refresh(); } })),
-  h('label', { class: 'swatch own', title: 'Your own colour' }, h('input', { type: 'color', value: PM.state.colour, 'aria-label': 'Your own colour', onchange: (e) => { PM.setOption('colour', e.target.value); refresh(); } }), '+'));
-  function editDay(d) {
-    const p = PM.main(), n = PM.dayNo(p, d), on = !!p.ticks[d], note = h('textarea', { rows: 4, maxLength: 2000, value: p.notes[d] || '', placeholder: 'What did you do or learn? (optional)' });
-    const save = (tick) => { if (!PM.setDay(d, tick, note.value)) { toast(notSaved); return; } dlg.close(); };
-    popup('Day ' + n + ', ' + (d === PM.today() ? 'today' : day(d)), () => h('div', { class: 'form' }, field('Note', note),
-      h('div', { class: 'form-actions' }, btn(on ? 'Save note' : 'Tick this day', () => save(true), 'solid'), on ? btn('Untick', () => save(false)) : btn('Only save the note', () => save(false)))));
+  // One day: what was done, what is planned, and a note.
+  function editDay(pid, d) {
+    const p = PM.project(pid), t = PM.today(), n = PM.dayNo(p, d), soon = d > t, ticked = !!p.ticks[d], open = p.steps.filter((x) => !x.done), done = p.steps.filter((x) => x.done === d), plan = open.filter((x) => x.due === d), rest = open.filter((x) => x.due !== d);
+    const note = h('textarea', { rows: 3, maxLength: 2000, value: p.notes[d] || '', placeholder: 'What did you do or learn? (optional)' });
+    const keep = (tick = ticked) => soon || PM.setDay(pid, d, tick, note.value); // a half-written note is saved with whatever you tap
+    const act = (fn) => () => { if (!keep() || fn() === false) { toast(notSaved); return; } editDay(pid, d); };
+    const line = (x, text, ...b) => h('li', { class: 'step' }, h('div', { class: 'step-main' }, h('span', { class: 'step-text' }, text), h('small', { class: 'muted' }, partName(PM.partOf(x)) + ' · ' + minsText(x.mins))), b);
+    const pick = h('select', { 'aria-label': soon ? 'Task to plan for this day' : 'Task finished on this day' }, rest.map((x) => h('option', { value: x.id }, x.text)));
+    popup('Day ' + n + ', ' + (d === t ? 'today' : day(d)), () => [
+      h('p', { class: 'day-state ' + (done.length || ticked ? 'done' : soon ? 'come' : d === t ? 'now' : 'none') }, done.length ? plural(done.length, 'task') + ' done' : ticked ? 'Worked on it' : soon ? 'Still to come' : d === t ? 'Nothing done yet' : 'Nothing done'),
+      done.length > 0 && h('ul', { class: 'steps' }, done.map((x) => line(x, '✓ ' + x.text, btn('Put back', act(() => PM.finishStep(pid, x.id, '')))))),
+      plan.length > 0 && [h('h3', {}, 'Planned for this day'), h('ul', { class: 'steps' }, plan.map((x) => line(x, x.text, soon ? btn('Take off', act(() => PM.setDue(pid, x.id, ''))) : btn('Done', act(() => PM.finishStep(pid, x.id, d)), 'solid'))))],
+      rest.length > 0 ? h('div', { class: 'field' }, h('span', {}, soon ? 'Plan a task for this day' : 'Finished something else?'), h('div', { class: 'pick' }, pick, btn(soon ? 'Plan it' : 'Done', act(() => (soon ? PM.setDue(pid, pick.value, d) : PM.finishStep(pid, pick.value, d))))))
+        : !open.length && h('p', { class: 'muted' }, 'No tasks left in the plan.'),
+      !soon && [field('Note', note), h('div', { class: 'form-actions' }, btn('Save', () => { if (!keep()) { toast(notSaved); return; } dlg.close(); }, 'solid'),
+        !done.length && btn(ticked ? 'Clear this day' : 'I worked on it, no task', act(() => PM.setDay(pid, d, !ticked, note.value))))]]);
   }
 
   // ---- Things that need a decision, at the top of every screen ----
@@ -391,8 +442,8 @@
       if (i.kind === 'own-bad') card('Your projects can\'t be read', ['The saved data looks damaged. Nothing has been changed or deleted. Starting again keeps the damaged copy on this device.'], btn('Start again and keep a copy', () => { PM.startFresh(); refresh(); }));
       if (i.kind === 'cycle-bad') card('The 100 days in Calendar can\'t be read', ['Nothing has been written over it. Your ticks are safe here. Put this app\'s 100 days there? The damaged copy is kept on this device.'], btn('Put mine there', () => { if (!PM.replaceCycle()) toast(notSaved); refresh(); }, 'solid'));
       if (i.kind === 'events-bad') card('Calendar\'s list can\'t be read', ['So your deadlines aren\'t being sent there, and nothing in it has been changed.'], h('a', { class: 'btn', href: '../Calander-app/' }, 'Open Calendar'));
-      if (i.kind === 'cycle-extra') card(plural(i.dates.length, 'day') + ' ticked somewhere else', [i.dates.slice(0, 6).map((d) => day(d)).join(', ') + (i.dates.length > 6 ? ' and more' : '') + '. This app is in charge, so ' + (i.dates.length === 1 ? 'it isn\'t' : 'they aren\'t') + ' ticked unless you say so.'],
-        btn(i.dates.length === 1 ? 'Tick it here' : 'Tick them here', () => { PM.settleExtra(true); refresh(); }, 'solid'), btn('Leave as is', () => { PM.settleExtra(false); refresh(); }));
+      if (i.kind === 'cycle-extra') card(plural(i.dates.length, 'day') + ' done somewhere else', [i.dates.slice(0, 6).map((d) => day(d)).join(', ') + (i.dates.length > 6 ? ' and more' : '') + '. This app is in charge, so ' + (i.dates.length === 1 ? 'it isn\'t' : 'they aren\'t') + ' counted unless you say so.'],
+        btn(i.dates.length === 1 ? 'Count it here' : 'Count them here', () => { PM.settleExtra(true); refresh(); }, 'solid'), btn('Leave as is', () => { PM.settleExtra(false); refresh(); }));
       if (i.kind === 'cycle-restored') toast('Another app had changed ' + p.title + '. This app\'s name and dates were put back.');
       if (i.kind === 'full') card('Something could not be saved', ['This device\'s storage may be full.']);
       if (i.kind === 'events-restored') toast('Calendar had a different deadline for ' + i.titles.join(', ') + '. Deadlines are changed here, so this app\'s date was put back.');
@@ -404,8 +455,8 @@
   function drawSettings() {
     const p = PM.main(), row = (label, ...x) => h('div', { class: 'setting-row' }, h('span', { class: 'setting-label' }, label), ...x);
     const pick = h('select', { 'aria-label': 'Main 100-day project', onchange: () => { PM.setMain(pick.value); refresh(); } }, h('option', { value: '' }, 'None'), PM.sorted().map((x) => h('option', { value: x.id, selected: x.id === PM.state.main }, x.title)));
-    const start = p && h('input', { type: 'date', value: p.start, 'aria-label': 'Day 1', onchange: () => { if (PM.isDate(start.value)) { PM.setStart(start.value); refresh(); } } });
-    $('mySettings').replaceChildren(h('h2', {}, '100 days'), row('Main project', pick), p ? row('Day 1', start) : '', row('View', viewPicker()), row('Colour'), colourPicker());
+    const start = p && h('input', { type: 'date', value: p.start, 'aria-label': 'Day 1', onchange: () => { if (PM.isDate(start.value)) { PM.setStart(p.id, start.value); refresh(); } } });
+    $('mySettings').replaceChildren(h('h2', {}, '100 days'), row('Main project', pick), p ? row('Day 1', start) : '', row('View', viewPicker()), h('p', { class: 'muted small' }, 'Calendar and Mini Me show the main project. Every project has its own 100 days here. Green days had a task done, yellow days had nothing done.'));
     $('yourApps').replaceChildren(h('h2', {}, 'Your apps'), h('p', {}, 'This app is in charge of your projects. The others show what is here, and send you here to change it.'),
       ...links().map((x) => h('div', { class: 'item' }, h('div', { class: 'row' }, h('b', {}, x.name), h('span', { class: 'tag' + (x.ok ? ' on' : '') }, x.ok ? 'Connected' : x.off)), h('p', { class: 'muted small' }, x.text))),
       h('div', { class: 'form-actions' }, btn('Look for older 100-day notes', bringIn)));
@@ -426,31 +477,31 @@
     const hash = location.hash.slice(1);
     if (hash === 'apps' || hash === 'about') return ['settings', ''];
     if (hash.startsWith('project-')) return ['project', hash.slice(8)];
+    if (hash.startsWith('hundred-')) return ['hundred', hash.slice(8)];
     return [SCREENS.includes(hash) ? hash : 'home', ''];
   }
   function draw() {
     if (dragNow) return;
     const [name, id] = where(), el = $('screen-' + name);
-    document.documentElement.style.setProperty('--hundred', PM.state.colour);
-    document.documentElement.style.setProperty('--on-hundred', darkText(PM.state.colour) ? '#111111' : '#ffffff');
     drawIssues();
     if (DRAW[name]) { const box = h('div', { class: 'stack' }); if (!PM.issues.some((i) => i.kind === 'own-bad')) DRAW[name](box, id); el.replaceChildren(box); }
     if (name === 'settings') drawSettings();
   }
-  const darkText = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.25; };
   function refresh() { draw(); }
-  // Links from the other apps, straight to one thing:  #day-YYYY-MM-DD   #edit-hundred   #edit-<project id>   #project-<project id>
+  // Links from the other apps, straight to one thing:  #day-YYYY-MM-DD   #edit-hundred   #edit-<project id>   #project-<project id>   #hundred-<project id>
   function openPart() {
     const m = /^#(day|edit)-(.+)$/.exec(location.hash);
     if (!m) return null;
     const p = PM.main(), id = m[2], go = (hash, fn) => { history.replaceState(null, '', '#' + hash); return fn; };
-    if (m[1] === 'day') return go('hundred', p && PM.isDate(id) && PM.dayNo(p, id) && id <= PM.today() ? () => editDay(id) : null);
+    if (id === 'hundred' || m[1] === 'day') PM.setOption('show', ''); // these are about the main project
+    if (m[1] === 'day') return go('hundred', p && PM.isDate(id) && PM.dayNo(p, id) && id <= PM.today() ? () => editDay(p.id, id) : null);
     if (id !== 'hundred') return go('project-' + id, PM.project(id) ? () => editProject(id) : null);
     if (!p && !PM.state.setup && PM.found().length) return go('home', null); // it asks about the one you already have first
     return go('hundred', () => editProject(p ? p.id : '', { hundred: true }));
   }
   function showScreen() {
-    const then = openPart(), [name] = where();
+    const then = openPart(), [name, id] = where();
+    if (name === 'hundred' && id && PM.state.show !== id && PM.project(id)) PM.setOption('show', id);
     SCREENS.forEach((s) => $('screen-' + s).classList.toggle('active', s === name));
     document.querySelectorAll('[data-screen]').forEach((a) => { if (a.dataset.screen === (name === 'project' ? 'projects' : name)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (dlg.open) dlg.close();
@@ -474,7 +525,7 @@
   setInterval(() => { if (PM.today() !== lastDay) { lastDay = PM.today(); again(); } }, 30000);
 
   // The app may only reload itself when there is nothing half-typed.
-  window.appBusy = () => dlg.open || dragNow || typing() || !!draft.text;
+  window.appBusy = () => dlg.open || dragNow || typing();
   PM.sync();
   showScreen();
   comeBack();

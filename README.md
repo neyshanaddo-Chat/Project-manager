@@ -1,6 +1,6 @@
 # Project manager
 
-An installable app (PWA) that keeps a main 100-day project and smaller projects, and always shows the next small step and how long it takes.
+An installable app (PWA) that keeps a main 100-day project and smaller projects, and always shows the next small step and how long it takes. Each project has a plan (design, security and backups, functionality) that breaks it into tasks, and its own 100 days: a day is green when a task was done and yellow when nothing was.
 
 **Live:** https://neyshanaddo-chat.github.io/Project-manager/
 
@@ -18,7 +18,7 @@ The apps on this web address share localStorage. Never clear it, and only write 
 - `projects.v1`: this app's own data.
 - `cycle`: the main 100-day project, shown by Calendar and Mini Me: `{ title, start, days: { "YYYY-MM-DD": true }, src }`. This app is in charge: anything another app changes there is put back, and extra ticked days are offered, not lost.
 - `events`: Calendar's list. Only items whose id starts with `projects-` are added, changed or removed.
-- `projects.summary.v1`: for Mini Me: `{ v: 1, updated, projects: [{ id, title, hundred, status, target, percent, lastWorked, next: { id, text, mins, due } or null }] }`. Dates are YYYY-MM-DD or empty. The main project is first. For the 100-day project `percent` is days ticked, and `target` is Day 100 unless another date is set.
+- `projects.summary.v1`: for Mini Me: `{ v: 1, updated, projects: [{ id, title, hundred, status, target, percent, lastWorked, next: { id, text, mins, due } or null }] }`. Dates are YYYY-MM-DD or empty. The main project is first. For the 100-day project `percent` is days done, and `target` is Day 100 unless another date is set.
 
 My Life's IndexedDB (`life-manager`) is only read, and only opened once it exists.
 
@@ -30,4 +30,5 @@ The other apps only show projects. To change something they link to `https://ney
 - `#day-YYYY-MM-DD`: tick or untick that day, or add a note
 - `#edit-hundred`: name, day 1 and target of the 100-day project, or start one
 - `#edit-<project id>`: change that project, such as its deadline. A deadline's id in `events` is `projects-<project id>`
-- `#project-<project id>`: that project and its steps
+- `#project-<project id>`: that project's planner
+- `#hundred-<project id>`: that project's 100 days

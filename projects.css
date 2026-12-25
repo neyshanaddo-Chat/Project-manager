@@ -1,6 +1,6 @@
 /* Project Manager's own parts. The shared look is in style.css. */
-/* The 100-day colour is the one extra. You choose it, so app.js sets it. */
-:root { --hundred: #22a155; --on-hundred: #202a24; }
+/* The 100 days: green when a task was done, yellow when the day went by with nothing done. */
+:root { --hundred: #22a155; --none: #ffd43b; --on-hundred: #111; }
 html.locked { overflow: hidden; }
 #issues { display: grid; gap: 14px; max-width: 720px; margin: 0 auto; padding: 16px 16px 0; }
 #issues:empty { display: none; }
@@ -85,17 +85,30 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; } legend { padding: 0
 .cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 50px; padding: 0; border: 2px solid transparent; border-radius: 12px; background: none; line-height: 1.2; touch-action: manipulation; }
 .cell b { font-size: 16px; } .cell small { font-size: 11px; white-space: nowrap; } .week-now .cell small, .grid100 .cell small { display: none; }
 .grid100 .cell { min-height: 0; aspect-ratio: 1; border-radius: 9px; } .grid100 .cell b { font-size: 14px; }
-.cell.past, .cell.today { border-color: var(--hundred); background: color-mix(in srgb, var(--hundred) 14%, var(--card)); } .cell.past b, .cell.today b { font-weight: 800; }
-.cell.future { cursor: default; background: color-mix(in srgb, var(--color-text) 6%, var(--card)); color: var(--quiet); } .cell.future b { font-weight: 500; }
+.cell.past { background: var(--none); color: var(--on-hundred); } .cell.today { background: var(--card); } .cell.past b, .cell.today b { font-weight: 800; }
+.cell.future { background: color-mix(in srgb, var(--color-text) 6%, var(--card)); color: var(--quiet); } .cell.future b { font-weight: 500; }
 .cell.on { background: var(--hundred); color: var(--on-hundred); }
 .cell.today { box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--color-text); }
 .note-dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; } .grid100 .note-dot { top: 1px; right: 1px; width: 5px; height: 5px; }
-.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
-.swatch { position: relative; width: 44px; height: 44px; padding: 0; border: 3px solid var(--card); border-radius: 50%; cursor: pointer; }
-.swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--color-text); }
-.swatch.own { display: grid; place-items: center; border: 2px dashed var(--quiet); font-size: 22px; } .swatch.own input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.plan-dot { position: absolute; bottom: 3px; left: 50%; width: 14px; height: 4px; margin-left: -7px; border-radius: 2px; background: var(--mark); } .cell.past .plan-dot { background: currentColor; } .grid100 .plan-dot { width: 10px; margin-left: -5px; bottom: 1px; height: 3px; }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; font-weight: 700; } .keys span { display: inline-flex; align-items: center; gap: 6px; }
+.key { width: 18px; height: 18px; border-radius: 6px; } .key.done { background: var(--hundred); } .key.none { background: var(--none); } .key.now { border: 3px solid var(--color-text); } .key.come { background: color-mix(in srgb, var(--color-text) 14%, var(--card)); } .key.has { height: 5px; border-radius: 3px; background: var(--mark); }
+.day-state { justify-self: start; padding: 6px 14px; border-radius: 12px; background: var(--soft); font-weight: 800; } .day-state.done { background: var(--hundred); color: var(--on-hundred); } .day-state.none { background: var(--none); color: var(--on-hundred); }
+.pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.picker { display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; } .picker .btn { flex: none; max-width: 240px; background: var(--card); } .picker .btn.solid { background: var(--color-accent); }
+
+/* The planner */
+.meter { height: 12px; border-radius: 7px; background: var(--line); overflow: hidden; } .meter i { display: block; height: 100%; border-radius: 7px; background: var(--hundred); }
+.bit { border-top: 1px solid var(--line); } .area > .bit { margin-top: 0; } .area .row { margin-bottom: 8px; }
+.bit summary { gap: 6px; min-height: 60px; padding: 6px 0; color: inherit; list-style: none; } .bit summary::-webkit-details-marker { display: none; }
+.bit-head { flex: 1; min-width: 0; display: grid; } .bit-head b { font-size: 17px; } .bit-head small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 500; color: var(--quiet); } .bit[open] .bit-head small { display: none; }
+.count { flex: none; font-size: 14px; color: var(--mark); }
+.bit-body { display: grid; gap: 12px; padding: 0 0 16px; margin: 0 !important; }
+.decision { display: grid; gap: 4px; width: 100%; min-height: 48px; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--soft); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; } .decision small { font-size: 13px; color: var(--quiet); }
+.ideas { display: flex; flex-wrap: wrap; gap: 8px; } .ideas small { width: 100%; } .btn.idea { justify-content: flex-start; text-align: left; background: none; box-shadow: inset 0 0 0 2px var(--line); font-weight: 700; }
+.step.did .step-text { font-weight: 500; }
 .yr { position: relative; display: flex; gap: 3px; } .yr i { min-width: 0; padding: 11px 1px; border-radius: 10px; background: color-mix(in srgb, var(--color-accent) 22%, var(--card)); text-align: center; font-style: normal; font-weight: 800; font-size: 14px; }
-.yr .now { background: var(--color-accent); color: #fff; } .yr .gap { background: var(--line); } .yr .free { background: var(--hundred); color: var(--on-hundred); }
+.yr .now { background: var(--color-accent); color: #fff; } .yr .gap { background: var(--line); } .yr .free { background: var(--none); color: var(--on-hundred); }
 .yr { margin-bottom: 16px !important; } .yr .free { font-size: 12.5px; padding-top: 12px; }
 .yr u { position: absolute; bottom: -11px; margin-left: -7px; border: 7px solid transparent; border-top: 0; border-bottom: 9px solid var(--color-text); }
 .plan { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 15px; } .plan dt { font-weight: 800; } .plan dd { margin: 0; }
