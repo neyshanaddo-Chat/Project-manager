@@ -1,7 +1,8 @@
 // Project Manager's data, and its connections to Calendar, My Life and Mini Me.
 // Everything stays on this device. The other apps' data is in the same storage, so:
 //  - never clear storage, and only ever write the four keys in KEYS
-//  - re-read "cycle" and "events" right before every save, and change only our own part
+//  - this app is in charge of projects: "cycle" and our own items in "events" always follow what is here
+//  - re-read "events" right before every save, and change only our own items
 //  - if one of them can't be read properly, leave it alone and say so
 window.PM = (() => {
   const KEYS = { own: 'projects.v1', cycle: 'cycle', events: 'events', summary: 'projects.summary.v1' };
@@ -43,13 +44,13 @@ window.PM = (() => {
   //   main: id of the 100-day project, or '',
   //   setup: true once the first-use question is answered,
   //   colour, view: 'weeks' | 'grid' | 'both',
-  //   link: { shared, off, unshared: { date: true|false }, sent: { eventId: { title, date } }, old: [] } }
+  //   link: { shared, leads, cycle: what we last put in "cycle", extra: [dates ticked elsewhere], sent: { eventId: { title, date } }, old: [] } }
   const blank = () => ({ v: 1, projects: [], main: '', setup: false, colour: '#22a155', view: 'weeks', link: {} });
   const readOwn = () => read(KEYS.own, (s) => isObj(s) && s.v === 1 && Array.isArray(s.projects)
     && s.projects.every((p) => isObj(p) && p.id && Array.isArray(p.steps)));
   function tidy(s) {
     s = Object.assign(blank(), s);
-    s.link = Object.assign({ shared: false, off: false, unshared: {}, sent: {}, old: [] }, s.link);
+    s.link = Object.assign({ shared: false, leads: false, cycle: '', extra: [], sent: {}, old: [] }, s.link);
     s.projects.forEach((p) => { p.ticks = p.ticks || {}; p.notes = p.notes || {}; p.start = p.start || ''; });
     return s;
   }
@@ -83,8 +84,7 @@ window.PM = (() => {
   // ---- Looking things up ----
   const project = (id) => S.projects.find((p) => p.id === id);
   const main = () => project(S.main);
-  // Days tapped but not yet in Calendar belong to one project only.
-  const useMain = (id) => { if (S.main !== id) S.link.unshared = {}; S.main = id; };
+  const useMain = (id) => { if (S.main !== id) S.link.extra = []; S.main = id; };
   const nextStep = (p) => p.steps.find((x) => !x.done) || null;
   const lastDay = (p) => (p.start ? addDays(p.start, 99) : '');
   const dayNo = (p, date) => { if (!p.start) return 0; const n = dayDiff(p.start, date) + 1; return n >= 1 && n <= 100 ? n : 0; };
@@ -96,76 +96,50 @@ window.PM = (() => {
   const RANK = { active: 0, paused: 1, done: 2 };
   const sorted = () => S.projects.slice().sort((a, b) => (b.id === S.main) - (a.id === S.main) || RANK[a.status] - RANK[b.status]);
 
-  // ---- 1. The 100-day project, shared with Calendar as "cycle" ----
+  // ---- 1. The 100-day project, shown by Calendar and Mini Me from "cycle" ----
+  // This app is in charge of it. Whatever another app puts there is replaced with what is here.
   const readCycle = () => read(KEYS.cycle, (c) => isObj(c) && typeof c.title === 'string' && isDate(c.start) && isObj(c.days));
   const trues = (days) => { const o = {}; Object.keys(days).sort().forEach((d) => { if (days[d]) o[d] = true; }); return o; };
   const sameTitle = (a, b) => clip(a, 80) === clip(b, 80);
-  // Only called when Calendar has nothing, or after you have been shown both and picked.
-  function putCycle(p) {
-    const now = readCycle();
-    if (now.state === 'bad') return;
-    if (now.state === 'ok' && !(sameTitle(now.value.title, p.title) && now.value.start === p.start)) {
-      S.link.old = S.link.old.concat(now.value).slice(-10); // keep a copy of what is being replaced
-    }
-    if (write(KEYS.cycle, { title: clip(p.title, 80), start: p.start, days: trues(p.ticks), src: 'projects' })) {
-      Object.assign(S.link, { shared: true, off: false, unshared: {} });
-    }
-  }
-  // Returns what needs your attention, or null.
+  const facts = (c) => JSON.stringify([clip(c.title, 80), c.start, trues(c.days)]);
+  // Returns a list of what to tell you.
   function syncCycle() {
     const p = main(), L = S.link, r = readCycle();
-    if (r.state === 'bad') return { kind: 'cycle-bad' };
-    if (!p || !p.start) return null;
-    if (r.state === 'none') {
-      if (L.shared) return { kind: 'cycle-stopped' };
-      if (p.status === 'active' && !L.off) putCycle(p);
-      return null;
-    }
+    if (r.state === 'bad') return p && p.start ? [{ kind: 'cycle-bad' }] : [];
     const c = r.value;
-    if (!sameTitle(c.title, p.title) || c.start !== p.start) return { kind: 'cycle-differs', cycle: c };
-    // Restarting the cycle in Calendar empties its ticks and changes src. Don't lose yours over that.
-    const missing = Object.keys(trues(p.ticks)).filter((d) => !c.days[d] && !(d in L.unshared));
-    if (c.src !== 'projects' && missing.length) return { kind: 'cycle-ticks', cycle: c, missing };
-    // Same project: put in only the days tapped here, then take Calendar's ticks as they are.
-    const days = Object.assign({}, c.days);
-    Object.keys(L.unshared).forEach((d) => { if (L.unshared[d]) days[d] = true; else delete days[d]; });
-    const next = Object.assign({}, c, { days, src: 'projects' });
-    if (!same(next, c) && !write(KEYS.cycle, next)) return null;
-    p.ticks = trues(days);
-    Object.assign(L, { shared: true, off: false, unshared: {} });
-    return null;
+    if (!p || !p.start) { // no 100-day project any more: take ours away, but leave one we were never told about
+      if (L.shared && c && c.src === 'projects' && !write(KEYS.cycle, null)) return [];
+      Object.assign(L, { shared: false, cycle: '', extra: [] });
+      return [];
+    }
+    const mine = { title: clip(p.title, 80), start: p.start, days: trues(p.ticks), src: 'projects' }, out = [];
+    // Changed by another app, not by us: say so, and offer any extra ticked days rather than lose them.
+    const theirs = c ? facts(c) !== facts(mine) && facts(c) !== L.cycle : !!L.shared;
+    if (theirs) {
+      if (c) {
+        L.old = L.old.concat(c).slice(-10); // keep a copy of what is being replaced
+        if (sameTitle(c.title, p.title)) {
+          const more = Object.keys(trues(c.days)).filter((d) => isDate(d) && d <= today() && dayNo(p, d) && !p.ticks[d]);
+          // Until version 3 days could be ticked in Calendar too, so the last of those are simply kept.
+          if (L.leads) L.extra = [...new Set(L.extra.concat(more))].sort(); else more.forEach((d) => { p.ticks[d] = true; mine.days = trues(p.ticks); });
+        }
+      }
+      if (L.shared && (!c || !sameTitle(c.title, p.title) || c.start !== p.start)) out.push({ kind: 'cycle-restored' });
+    }
+    if ((!c || !same(c, mine)) && !write(KEYS.cycle, mine)) return out;
+    Object.assign(L, { shared: true, leads: true, cycle: facts(mine), extra: L.extra.filter((d) => !p.ticks[d] && dayNo(p, d)) });
+    if (L.extra.length) out.push({ kind: 'cycle-extra', dates: L.extra.slice() });
+    return out;
   }
-  // Your answer when Calendar and this app differ. pick = 'here' or 'calendar'.
-  function settleCycle(pick) {
-    return change(() => {
-      const p = main(), r = readCycle();
-      if (!p || r.state === 'bad') return;
-      if (r.state === 'none') {
-        if (pick === 'here') putCycle(p); else Object.assign(S.link, { shared: false, off: true });
-        return;
-      }
-      const c = r.value, sameName = sameTitle(c.title, p.title);
-      const differs = !sameName || c.start !== p.start;
-      if (!differs) { // only the ticks differ
-        if (pick === 'here') Object.assign(p.ticks, trues(c.days)); else p.ticks = trues(c.days);
-        putCycle(p);
-        return;
-      }
-      if (sameName) Object.assign(p.ticks, trues(c.days)); // one project, two dates: ticks from both are real days
-      if (pick === 'here') { putCycle(p); return; }
-      if (sameName || c.start === p.start) {
-        Object.assign(p.ticks, trues(c.days));
-        p.title = clip(c.title, 80) || p.title; p.start = c.start;
-        putCycle(p);
-        return;
-      }
-      // A different project altogether: it becomes the main one, and this one stays in your list.
-      let q = S.projects.find((x) => sameTitle(x.title, c.title));
-      if (!q) { q = newProject({ title: c.title }); S.projects.push(q); }
-      q.status = 'active'; q.start = c.start; Object.assign(q.ticks, trues(c.days));
-      useMain(q.id);
-      putCycle(q);
-    });
+  // Your answer about days ticked somewhere else.
+  const settleExtra = (keep) => change(() => { const p = main(); if (keep && p) S.link.extra.forEach((d) => { p.ticks[d] = true; }); S.link.extra = []; });
+  // Only when you ask: replace a "cycle" that can't be read, keeping a copy of it.
+  function replaceCycle() {
+    try {
+      localStorage.setItem(KEYS.own + '.cycle-unreadable-' + Date.now(), localStorage.getItem(KEYS.cycle));
+      localStorage.removeItem(KEYS.cycle);
+    } catch (_) { return false; }
+    return change(() => { S.link.shared = false; });
   }
 
   // ---- 2. My Life (read only) ----
@@ -227,7 +201,6 @@ window.PM = (() => {
         Object.assign(p.ticks, f.ticks);
         Object.keys(f.notes).forEach((d) => { if (!p.notes[d]) p.notes[d] = f.notes[d]; });
       });
-      putCycle(p);
     });
   }
 
@@ -274,13 +247,10 @@ window.PM = (() => {
     if (broken) { issues.push({ kind: 'own-bad' }); return issues; }
     saveFailed = false;
     const before = JSON.stringify(S);
-    issues = [syncCycle(), syncEvents()].filter(Boolean);
+    issues = syncCycle().concat(syncEvents() || []);
     if (JSON.stringify(S) !== before) write(KEYS.own, S);
     const sum = summary(), old = read(KEYS.summary, isObj);
     if (!same(old.value && old.value.projects, sum.projects)) write(KEYS.summary, sum);
-    const p = main();
-    if (life.state === 'bad') issues.push({ kind: 'life-bad' });
-    if (p && p.start && life.state === 'ok' && life.start && life.start !== p.start) issues.push({ kind: 'life-differs', start: life.start });
     if (saveFailed) issues.push({ kind: 'full' });
     return issues;
   }
@@ -334,10 +304,8 @@ window.PM = (() => {
   const setDay = (date, tick, note) => change(() => {
     const p = main();
     if (!p || !dayNo(p, date) || date > today()) return;
-    if (tick !== !!p.ticks[date]) {
-      if (tick) p.ticks[date] = true; else delete p.ticks[date];
-      S.link.unshared[date] = tick;
-    }
+    if (tick) p.ticks[date] = true; else delete p.ticks[date];
+    S.link.extra = S.link.extra.filter((d) => d !== date);
     if (note !== undefined) { const n = clip(note, 2000); if (n) p.notes[date] = n; else delete p.notes[date]; }
   });
 
@@ -345,6 +313,6 @@ window.PM = (() => {
   return { KEYS, iso, parseIso, isDate, today, addDays, dayDiff, clip, sameTitle, trues,
     get state() { return S; }, get issues() { return issues; }, get life() { return life; },
     project, main, nextStep, lastDay, dayNo, ticked, target, percent, sorted, readCycle, found,
-    sync, readLife, settleCycle, bringIn, startFresh, saveProject, setMain, setStart, setStatus, setOption, removeProject,
+    sync, readLife, settleExtra, replaceCycle, bringIn, startFresh, saveProject, setMain, setStart, setStatus, setOption, removeProject,
     addSteps, saveStep, finishStep, splitStep, removeStep, orderSteps, setDay };
 })();

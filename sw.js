@@ -1,6 +1,6 @@
 // Service worker: keeps a downloaded copy for offline use,
 // but always prefers the newest version when online.
-const CACHE = 'projects-v2'; // bump if cached files change shape
+const CACHE = 'projects-v3'; // bump if cached files change shape
 const FILES = [
   './',
   'index.html',
