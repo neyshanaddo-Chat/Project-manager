@@ -345,6 +345,6 @@ window.PM = (() => {
   return { KEYS, iso, parseIso, isDate, today, addDays, dayDiff, clip, sameTitle, trues,
     get state() { return S; }, get issues() { return issues; }, get life() { return life; },
     project, main, nextStep, lastDay, dayNo, ticked, target, percent, sorted, readCycle, found,
-    sync, readLife, settleCycle, bringIn, startFresh, saveProject, setMain, setStart, setStatus, setOption, removeProject,
+    sync, summary, readLife, settleCycle, bringIn, startFresh, saveProject, setMain, setStart, setStatus, setOption, removeProject,
     addSteps, saveStep, finishStep, splitStep, removeStep, orderSteps, setDay };
 })();
