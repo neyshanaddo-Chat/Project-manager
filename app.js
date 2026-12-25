@@ -89,7 +89,7 @@
       h('label', { class: 'check' }, hundred, h('span', {}, 'This is my main 100-day project')), startRow, swap),
     p && btn('Delete project', () => {
       popup('Delete this project?', (shut) => [h('p', {}, p.title + ', its steps' + (PM.ticked(p).length ? ', ticked days' : '') + ' and notes will be deleted here. To keep them, mark it done or paused instead.'),
-        isMain && h('p', {}, 'The 100 days in Calendar will stay there.'),
+        isMain && h('p', {}, 'Its 100 days will also go from Calendar and Mini Me.'),
         h('div', { class: 'form-actions' }, btn('Delete it', () => { const undo = PM.removeProject(id); shut(); location.hash = 'projects'; toast('Deleted ' + p.title + '.', undo); }, 'solid'), btn('Keep it', shut))]);
     }, 'quiet')]);
   }
@@ -384,33 +384,21 @@
   }
 
   // ---- Things that need a decision, at the top of every screen ----
-  const URLS = { life: '../My-Life/#goals', calendar: '../Calander-app/' };
   function drawIssues() {
     const p = PM.main(), box = $('issues'), show = [];
     const card = (title, text, ...acts) => show.push(h('section', { class: 'card notice' }, h('h3', {}, title), text.map((t) => (typeof t === 'string' ? h('p', {}, t) : t)), acts.length > 0 && h('div', { class: 'form-actions' }, acts)));
-    const settle = (pick) => () => { PM.settleCycle(pick); refresh(); };
-    const pair = (a, b) => h('ul', { class: 'found' }, [a, b].map((x) => h('li', {}, h('b', {}, x[0]), h('span', {}, x[1]), h('span', { class: 'small' }, 'Day 1: ' + day(x[2]) + ' · ' + plural(x[3], 'ticked day')))));
     PM.issues.forEach((i) => {
       if (i.kind === 'own-bad') card('Your projects can\'t be read', ['The saved data looks damaged. Nothing has been changed or deleted. Starting again keeps the damaged copy on this device.'], btn('Start again and keep a copy', () => { PM.startFresh(); refresh(); }));
-      if (i.kind === 'cycle-bad') card('Calendar\'s 100 days can\'t be read', ['So nothing is being written there. Your ticks are still saved here. Opening Calendar and setting its 100-day cycle again should fix it.'], h('a', { class: 'btn', href: URLS.calendar }, 'Open Calendar'));
-      if (i.kind === 'events-bad') card('Calendar\'s list can\'t be read', ['So your deadlines aren\'t being sent there, and nothing in it has been changed.'], h('a', { class: 'btn', href: URLS.calendar }, 'Open Calendar'));
-      if (i.kind === 'cycle-stopped') card('Calendar has no 100-day cycle now', ['It may have been stopped there. Your days are safe here. Put ' + p.title + ' back in Calendar?'], btn('Put it back', settle('here'), 'solid'), btn('Leave it off', settle('calendar')));
-      if (i.kind === 'cycle-differs') {
-        const c = i.cycle, name = PM.sameTitle(c.title, p.title), other = !name && c.start !== p.start;
-        card('Which one is right?', ['Calendar and this app have different 100-day projects.', pair(['This app', p.title, p.start, PM.ticked(p).length], ['Calendar', c.title, c.start, Object.keys(PM.trues(c.days)).length]),
-          name ? 'Ticks from both are kept, whichever you pick.' : other ? 'If you pick Calendar\'s, ' + p.title + ' stays in your list with its ticks and notes.' : 'Your notes are kept, whichever you pick.'],
-        btn('Use this app\'s', settle('here'), 'solid'), btn('Use Calendar\'s', settle('calendar')));
-      }
-      if (i.kind === 'cycle-ticks') card('Calendar is missing some ticks', [plural(i.missing.length, 'day') + ' ticked here ' + (i.missing.length === 1 ? 'isn\'t' : 'aren\'t') + ' ticked in Calendar. The cycle may have been started again there.'], btn('Keep all my ticks', settle('here'), 'solid'), btn('Use Calendar\'s ticks', settle('calendar')));
-      if (i.kind === 'life-bad' && location.hash === '#settings') card('My Life can\'t be read', ['Nothing in it has been changed. Open My Life to check it\'s working.'], h('a', { class: 'btn', href: URLS.life }, 'Open My Life'));
-      if (i.kind === 'life-differs' && hideLife !== i.start + p.start) card('My Life has a different start date', ['My Life says day 1 is ' + day(i.start) + '. This app says ' + day(p.start) + '. Mini Me uses My Life\'s date first, so he may show a different day number.', 'To keep this app\'s date, change it in My Life.'],
-        h('a', { class: 'btn', href: URLS.life }, 'Open My Life'), btn('Use My Life\'s date', () => { PM.setStart(i.start); refresh(); }), btn('Not now', () => { hideLife = i.start + p.start; refresh(); }, 'quiet'));
+      if (i.kind === 'cycle-bad') card('The 100 days in Calendar can\'t be read', ['Nothing has been written over it. Your ticks are safe here. Put this app\'s 100 days there? The damaged copy is kept on this device.'], btn('Put mine there', () => { if (!PM.replaceCycle()) toast(notSaved); refresh(); }, 'solid'));
+      if (i.kind === 'events-bad') card('Calendar\'s list can\'t be read', ['So your deadlines aren\'t being sent there, and nothing in it has been changed.'], h('a', { class: 'btn', href: '../Calander-app/' }, 'Open Calendar'));
+      if (i.kind === 'cycle-extra') card(plural(i.dates.length, 'day') + ' ticked somewhere else', [i.dates.slice(0, 6).map((d) => day(d)).join(', ') + (i.dates.length > 6 ? ' and more' : '') + '. This app is in charge, so ' + (i.dates.length === 1 ? 'it isn\'t' : 'they aren\'t') + ' ticked unless you say so.'],
+        btn(i.dates.length === 1 ? 'Tick it here' : 'Tick them here', () => { PM.settleExtra(true); refresh(); }, 'solid'), btn('Leave as is', () => { PM.settleExtra(false); refresh(); }));
+      if (i.kind === 'cycle-restored') toast('Another app had changed ' + p.title + '. This app\'s name and dates were put back.');
       if (i.kind === 'full') card('Something could not be saved', ['This device\'s storage may be full.']);
       if (i.kind === 'events-restored') toast('Calendar had a different deadline for ' + i.titles.join(', ') + '. Deadlines are changed here, so this app\'s date was put back.');
     });
     box.replaceChildren(...show);
   }
-  let hideLife = '';
 
   // ---- Settings. Every setting found on another screen is here too. ----
   function drawSettings() {
@@ -418,18 +406,17 @@
     const pick = h('select', { 'aria-label': 'Main 100-day project', onchange: () => { PM.setMain(pick.value); refresh(); } }, h('option', { value: '' }, 'None'), PM.sorted().map((x) => h('option', { value: x.id, selected: x.id === PM.state.main }, x.title)));
     const start = p && h('input', { type: 'date', value: p.start, 'aria-label': 'Day 1', onchange: () => { if (PM.isDate(start.value)) { PM.setStart(start.value); refresh(); } } });
     $('mySettings').replaceChildren(h('h2', {}, '100 days'), row('Main project', pick), p ? row('Day 1', start) : '', row('View', viewPicker()), row('Colour'), colourPicker());
-    $('yourApps').replaceChildren(h('h2', {}, 'Your apps'), h('p', {}, 'Projects, steps and dates are changed here. Your other apps keep up by themselves on this phone and browser.'),
+    $('yourApps').replaceChildren(h('h2', {}, 'Your apps'), h('p', {}, 'This app is in charge of your projects. The others show what is here, and send you here to change it.'),
       ...links().map((x) => h('div', { class: 'item' }, h('div', { class: 'row' }, h('b', {}, x.name), h('span', { class: 'tag' + (x.ok ? ' on' : '') }, x.ok ? 'Connected' : x.off)), h('p', { class: 'muted small' }, x.text))),
-      h('div', { class: 'form-actions' }, btn('Look in My Life and Calendar', bringIn), p && PM.state.link.off && btn('Put the 100 days in Calendar', () => { PM.settleCycle('here'); refresh(); })));
+      h('div', { class: 'form-actions' }, btn('Look for older 100-day notes', bringIn)));
   }
   // What each connection is doing, shown in Settings.
   function links() {
-    const kinds = PM.issues.map((i) => i.kind), p = PM.main(), c = PM.readCycle(), ask = kinds.some((k) => k.startsWith('cycle') || k === 'events-bad');
+    const kinds = PM.issues.map((i) => i.kind), p = PM.main(), ask = kinds.some((k) => k.endsWith('-bad'));
     const due = PM.state.projects.filter((x) => x.status !== 'done' && PM.target(x)).length;
     return [
-      { name: 'Calendar', ok: !ask && !!p, off: ask ? 'Needs you' : 'Not yet', text: ask ? 'Needs your answer above.' : !p ? 'No 100-day project to share yet.' : PM.state.link.off && c.state === 'none' ? 'The 100 days are switched off there.' : 'Tick a day in either app and it shows in both. ' + plural(due, 'deadline') + ' sent there. Your shifts and other events are never touched.' },
-      { name: 'My Life', ok: PM.life.state === 'ok' && !kinds.includes('life-differs'), off: PM.life.state === 'ok' ? 'Different date' : 'Not connected yet', text: ({ ok: PM.life.start ? 'Day 1 there is ' + day(PM.life.start) + (kinds.includes('life-differs') ? ', which is different from here.' : ', the same as here.') : 'Its 100-day project has no start date yet.', none: 'Not set up on this phone and browser.', unsure: 'This browser can\'t check it safely.', bad: 'It can\'t be read, and nothing in it was changed.' })[PM.life.state].replace(', the same as here.', p && p.start === PM.life.start ? ', the same as here.' : '.') + ' It is only read, never changed.' },
-      { name: 'Mini Me', ok: true, text: 'Your projects, next steps and days are saved for him after every change. Once he is updated he can say them. He does the reminders.' },
+      { name: 'Calendar', ok: !ask && !!p, off: ask ? 'Needs you' : 'Not yet', text: ask ? 'Needs your answer above.' : !p ? 'No 100-day project to share yet.' : 'It shows your 100 days and ' + plural(due, 'deadline') + '. Your shifts and other events are never touched.' },
+      { name: 'Mini Me', ok: true, text: 'He shows your next step and your 100 days, and does the reminders.' },
     ];
   }
   // ---- Screens (must match the screen-<name> ids and menu links) ----
@@ -452,13 +439,24 @@
   }
   const darkText = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.25; };
   function refresh() { draw(); }
+  // Links from the other apps, straight to one thing:  #day-YYYY-MM-DD   #edit-hundred   #edit-<project id>   #project-<project id>
+  function openPart() {
+    const m = /^#(day|edit)-(.+)$/.exec(location.hash);
+    if (!m) return null;
+    const p = PM.main(), id = m[2], go = (hash, fn) => { history.replaceState(null, '', '#' + hash); return fn; };
+    if (m[1] === 'day') return go('hundred', p && PM.isDate(id) && PM.dayNo(p, id) && id <= PM.today() ? () => editDay(id) : null);
+    if (id !== 'hundred') return go('project-' + id, PM.project(id) ? () => editProject(id) : null);
+    if (!p && !PM.state.setup && PM.found().length) return go('home', null); // it asks about the one you already have first
+    return go('hundred', () => editProject(p ? p.id : '', { hundred: true }));
+  }
   function showScreen() {
-    const [name] = where();
+    const then = openPart(), [name] = where();
     SCREENS.forEach((s) => $('screen-' + s).classList.toggle('active', s === name));
     document.querySelectorAll('[data-screen]').forEach((a) => { if (a.dataset.screen === (name === 'project' ? 'projects' : name)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (dlg.open) dlg.close();
     draw();
     window.scrollTo(0, 0);
+    if (then) then();
   }
   window.addEventListener('hashchange', showScreen);
 
@@ -466,10 +464,12 @@
   // Typing in a field on the page is left alone until you are finished with it.
   const typing = () => !dlg.open && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !!document.activeElement.closest('.screen');
   function again() { PM.sync(); if (!typing()) refresh(); else drawIssues(); }
-  const comeBack = () => PM.readLife().then(again);
+  const comeBack = () => (PM.main() ? Promise.resolve() : PM.readLife()).then(again); // the old My Life app only matters until you have a 100-day project
   document.addEventListener('visibilitychange', () => { if (!document.hidden) comeBack(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) comeBack(); });
-  window.addEventListener('storage', (e) => { if (e.key === null || [PM.KEYS.own, PM.KEYS.cycle, PM.KEYS.events].includes(e.key)) again(); });
+  // A short wait lets the other app finish saving first, so two saves can't cross.
+  let settle = 0;
+  window.addEventListener('storage', (e) => { if (e.key === null || [PM.KEYS.own, PM.KEYS.cycle, PM.KEYS.events].includes(e.key)) { clearTimeout(settle); settle = setTimeout(again, 80); } });
   let lastDay = PM.today();
   setInterval(() => { if (PM.today() !== lastDay) { lastDay = PM.today(); again(); } }, 30000);
 
