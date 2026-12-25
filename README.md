@@ -4,7 +4,10 @@ An installable app (PWA) that keeps a main 100-day project and smaller projects,
 
 **Live:** https://neyshanaddo-chat.github.io/Project-manager/
 
-- `index.html`: the page, styles, menu, light/dark and auto-update.
+- `index.html`: the page, header, bottom bar, light/dark and auto-update.
+- `style.css` and `fonts/`: the shared look, copied unchanged from Calendar so the apps match. The fonts are under the SIL Open Font License.
+- `projects.css`: this app's own parts.
+- `art/`: Mini Me and his backyard, drawn by Mini Me's own code.
 - `data.js`: saved data and the connections to the other apps.
 - `app.js`: the screens.
 

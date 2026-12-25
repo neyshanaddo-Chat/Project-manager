@@ -4,6 +4,13 @@ const CACHE = 'projects-v2'; // bump if cached files change shape
 const FILES = [
   './',
   'index.html',
+  'style.css',
+  'projects.css',
+  'fonts/manrope.woff2',
+  'fonts/fredoka.woff2',
+  'art/mini-me.svg',
+  'art/yard.svg',
+  'art/yard-night.svg',
   'data.js',
   'app.js',
   'manifest.webmanifest',

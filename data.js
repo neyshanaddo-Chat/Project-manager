@@ -44,7 +44,7 @@ window.PM = (() => {
   //   setup: true once the first-use question is answered,
   //   colour, view: 'weeks' | 'grid' | 'both',
   //   link: { shared, off, unshared: { date: true|false }, sent: { eventId: { title, date } }, old: [] } }
-  const blank = () => ({ v: 1, projects: [], main: '', setup: false, colour: '#0f9d8a', view: 'weeks', link: {} });
+  const blank = () => ({ v: 1, projects: [], main: '', setup: false, colour: '#22a155', view: 'weeks', link: {} });
   const readOwn = () => read(KEYS.own, (s) => isObj(s) && s.v === 1 && Array.isArray(s.projects)
     && s.projects.every((p) => isObj(p) && p.id && Array.isArray(p.steps)));
   function tidy(s) {
@@ -345,6 +345,6 @@ window.PM = (() => {
   return { KEYS, iso, parseIso, isDate, today, addDays, dayDiff, clip, sameTitle, trues,
     get state() { return S; }, get issues() { return issues; }, get life() { return life; },
     project, main, nextStep, lastDay, dayNo, ticked, target, percent, sorted, readCycle, found,
-    sync, summary, readLife, settleCycle, bringIn, startFresh, saveProject, setMain, setStart, setStatus, setOption, removeProject,
+    sync, readLife, settleCycle, bringIn, startFresh, saveProject, setMain, setStart, setStatus, setOption, removeProject,
     addSteps, saveStep, finishStep, splitStep, removeStep, orderSteps, setDay };
 })();
