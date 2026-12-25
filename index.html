@@ -9,6 +9,9 @@
     // Apply saved light/dark choice before the page draws (no flash).
     try { if (localStorage.getItem('theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (_) {}
   </script>
+  <!-- Security: only this site may be contacted. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -58,10 +61,12 @@
       border-right: 3px solid var(--color-accent);
       padding: calc(env(safe-area-inset-top) + 14px) 16px 16px;
       box-sizing: border-box;
+      overflow-y: auto; overscroll-behavior: contain;
       transform: translateX(-100%);
-      transition: transform 0.25s ease;
+      visibility: hidden;
+      transition: transform 0.25s ease, visibility 0.25s;
     }
-    .sidebar.open { transform: translateX(0); }
+    .sidebar.open { transform: translateX(0); visibility: visible; }
     .sidebar-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .sidebar-title { margin: 0; font-size: 18px; font-weight: 700; }
     .close-btn {
@@ -101,6 +106,127 @@
     .segmented button.active { background: var(--color-accent); color: #fff; }
     .sub-heading { margin: 20px 0 6px; font-size: 17px; color: var(--color-accent); }
     .sub-sub-heading { margin: 10px 0 4px; font-size: 15px; font-weight: 600; }
+
+    /* The 100-day colour is the one extra. You choose it, so app.js sets it. */
+    :root { --hundred: #0f9d8a; --on-hundred: #ffffff; --line: color-mix(in srgb, var(--color-text) 18%, var(--color-bg)); --tint: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg)); }
+    #app { max-width: 720px; margin: 0 auto; }
+    #issues { padding: 0 20px; }
+    .screen { padding-bottom: calc(env(safe-area-inset-bottom) + 90px); }
+    [hidden] { display: none !important; }
+    .small { font-size: 14px; }
+    p:empty { display: none; }
+    .hero > .btn { margin-top: 12px; }
+    h2, h3, p, .step-text { overflow-wrap: anywhere; }
+    :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box;
+      border: 2px solid var(--color-accent); border-radius: 10px; padding: 6px 14px;
+      font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none;
+      background: var(--color-bg); color: var(--color-text); touch-action: manipulation;
+    }
+    .btn.solid { background: var(--color-accent); color: #fff; }
+    .btn.big { min-width: 130px; min-height: 52px; font-size: 18px; }
+    .btn.quiet { border-color: transparent; background: none; text-decoration: underline; padding: 6px 4px; }
+    .btn.small { min-height: 36px; font-size: 14px; padding: 4px 10px; }
+    .btn.hundred-on { border-color: var(--hundred); background: var(--hundred); color: var(--on-hundred); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .row > h2, .row > h3 { flex: 1; min-width: 0; margin: 0; }
+    .head { margin-bottom: 12px; }
+
+    .card { display: block; margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+    .card.row { display: flex; }
+    .card h3 { margin: 0; font-size: 17px; }
+    .card p { margin: 6px 0 0; }
+    .link { color: inherit; text-decoration: none; }
+    .hero { border: 2px solid var(--color-accent); background: var(--tint); }
+    .hero h2 { margin: 4px 0 0; font-size: 24px; line-height: 1.25; }
+    .hero .hero-label { margin: 0; font-weight: 700; color: var(--color-accent); }
+    .hero .hero-time { font-size: 20px; font-weight: 700; }
+    .hero-time span { font-size: 15px; font-weight: 500; }
+    .notice { border: 2px solid var(--color-text); }
+    #issues .card:first-child { margin-top: 16px; }
+    .tag { flex: none; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; font-weight: 700; }
+    .tag.hundred { border-color: var(--hundred); background: var(--hundred); color: var(--on-hundred); }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 12px; }
+    .stat b { display: block; font-size: 30px; line-height: 1.1; }
+    .stat span { font-size: 14px; }
+    .bar { height: 10px; margin: 10px 0; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--hundred) 18%, var(--color-bg)); }
+    .bar i { display: block; height: 100%; background: var(--hundred); }
+    .found { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+    .found li { display: grid; gap: 2px; padding: 8px 12px; border-left: 4px solid var(--color-accent); background: var(--tint); border-radius: 6px; overflow-wrap: anywhere; }
+
+    /* Steps */
+    .back { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text); text-decoration: none; font-weight: 600; }
+    .segmented.wide { display: flex; margin: 12px 0; }
+    .segmented.wide button { flex: 1; }
+    .segmented button { min-height: 44px; }
+    .steps { list-style: none; margin: 0 0 12px; padding: 0; }
+    .step { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px 10px 8px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--color-bg); }
+    .finished .step { padding-left: 12px; }
+    .step.next { border: 2px solid var(--color-accent); }
+    .step.dragging { z-index: 5; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3); }
+    .handle { flex: none; align-self: stretch; width: 40px; min-height: 44px; border: 0; background: none; color: var(--color-text); opacity: 0.55; font-size: 20px; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+    .step-main { flex: 1; min-width: 0; display: grid; gap: 4px; justify-items: start; }
+    .plain { display: grid; gap: 2px; width: 100%; min-height: 44px; align-content: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+    .plain small, .step small { font-size: 14px; }
+    .next-label { color: var(--color-accent); font-weight: 700; }
+    .finished summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+    .finished summary::before { content: '▸'; margin-right: 8px; }
+    .finished[open] summary::before { content: '▾'; }
+
+    /* Forms */
+    .form { display: grid; gap: 12px; }
+    .form.add { padding: 14px; border: 1px dashed var(--line); border-radius: 12px; }
+    .field { display: grid; gap: 4px; min-width: 0; font-size: 15px; font-weight: 600; }
+    .field small { font-weight: 400; }
+    input:not([type=checkbox]):not([type=radio]):not([type=color]), textarea, select {
+      width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 16px; font-weight: 400;
+      border: 1px solid color-mix(in srgb, var(--color-text) 45%, var(--color-bg)); border-radius: 8px; background: var(--color-bg); color: var(--color-text);
+    }
+    :root { color-scheme: light; } :root[data-theme="dark"] { color-scheme: dark; }
+    .setting-row select, .setting-row > input { width: auto !important; max-width: 60%; }
+    .pair { display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; }
+    .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+    .check input { flex: none; width: 22px; height: 22px; accent-color: var(--color-accent); }
+    fieldset { margin: 0; padding: 0; border: 0; } legend { padding: 0; font-weight: 600; }
+    .error { margin: 0; font-weight: 700; } .error:empty { display: none; }
+    .parts { display: grid; gap: 8px; }
+    .part { display: grid; grid-template-columns: 1fr 70px 40px; gap: 6px; }
+    .part .close-btn { width: 40px; }
+
+    /* 100 days */
+    .hundred-line { margin: 0; }
+    .weeks, .grid100 { display: grid; gap: 4px; margin: 14px 0; }
+    .weeks { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .grid100 { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+    .dow { text-align: center; font-size: 13px; font-weight: 600; }
+    .cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 48px; padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; color: var(--color-text); font: inherit; cursor: pointer; touch-action: manipulation; }
+    .cell b { font-size: 16px; } .cell small { font-size: 11px; white-space: nowrap; }
+    .grid100 .cell { min-height: 34px; } .grid100 .cell b { font-size: 14px; } .grid100 .cell small { display: none; }
+    .cell.past, .cell.today { border-color: var(--hundred); } .cell.past b, .cell.today b { font-weight: 800; }
+    .cell.future { cursor: default; background: color-mix(in srgb, var(--color-text) 5%, var(--color-bg)); }
+    .cell.future b { font-weight: 400; } .cell.future b, .cell.future small { opacity: 0.6; }
+    .cell.on { background: var(--hundred); color: var(--on-hundred); }
+    .cell.today { box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-text); }
+    .note-dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .grid100 .note-dot { top: 1px; right: 1px; width: 5px; height: 5px; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+    .swatch { position: relative; width: 44px; height: 44px; box-sizing: border-box; padding: 0; border: 3px solid var(--color-bg); border-radius: 50%; cursor: pointer; }
+    .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--color-text); }
+    .swatch.own { display: flex; align-items: center; justify-content: center; border: 2px dashed var(--color-text); font-size: 22px; }
+    .swatch.own input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+    /* Pop-ups: the screen behind stays still */
+    html.locked, html:has(dialog[open]), html:has(.sidebar.open) { overflow: hidden; }
+    .sheet { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; padding: 0; border: 2px solid var(--color-accent); border-radius: 16px; background: var(--color-bg); color: var(--color-text); overflow-y: auto; overscroll-behavior: contain; }
+    .sheet::backdrop { background: rgba(0, 0, 0, 0.45); }
+    .sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; background: var(--color-bg); }
+    .sheet-head h2 { margin: 0; font-size: 20px; }
+    .sheet-body { padding: 0 16px 16px; } .sheet-body > p { margin: 0 0 10px; }
+    .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); z-index: 25; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 12px 10px 16px; border-radius: 12px; background: var(--color-text); color: var(--color-bg); font-size: 15px; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>
@@ -114,8 +240,14 @@
       <div class="header-spacer"></div>
     </header>
 
-    <!-- Home (main screen) -->
+    <!-- Anything that needs an answer shows here, above every screen -->
+    <div id="issues" aria-live="polite"></div>
+
+    <!-- Filled in by app.js -->
     <main class="screen" id="screen-home"></main>
+    <section class="screen" id="screen-projects"></section>
+    <section class="screen" id="screen-project"></section>
+    <section class="screen" id="screen-hundred"></section>
 
     <section class="screen" id="screen-settings">
       <h2>Settings</h2>
@@ -126,6 +258,7 @@
           <button type="button" data-theme-choice="dark">Dark</button>
         </div>
       </div>
+      <div id="mySettings"></div>
     </section>
 
     <section class="screen" id="screen-gallery">
@@ -147,10 +280,13 @@
 
     <section class="screen" id="screen-about">
       <h2>About</h2>
-      <p>Project Manager — a short description goes here.</p>
+      <p>Project Manager keeps your 100-day project and your smaller ones, and always shows the next small step and how long it takes. Everything stays on this device.</p>
       <p class="muted" id="aboutVersion"></p>
     </section>
   </div>
+
+  <dialog class="sheet" id="dlg" aria-labelledby="dlgTitle"></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
 
   <div class="backdrop" id="backdrop"></div>
   <nav class="sidebar" id="sidebar" aria-label="Menu" aria-hidden="true">
@@ -159,6 +295,8 @@
       <button class="close-btn" id="closeBtn" aria-label="Close menu">&times;</button>
     </div>
     <a class="nav-link" href="#home" data-screen="home">Home</a>
+    <a class="nav-link" href="#projects" data-screen="projects">Projects</a>
+    <a class="nav-link" href="#hundred" data-screen="hundred">100 days</a>
     <a class="nav-link" href="#gallery" data-screen="gallery">Gallery</a>
     <a class="nav-link" href="#values" data-screen="values">Our Values</a>
     <a class="nav-link" href="#contact" data-screen="contact">Contact Us</a>
@@ -184,19 +322,7 @@
     backdrop.addEventListener('click', () => setMenu(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
 
-    // ---- Screens (must match the screen-<name> ids and menu links) ----
-    const SCREENS = ['home', 'gallery', 'values', 'contact', 'settings', 'about'];
-    function showScreen() {
-      let name = location.hash.slice(1);
-      if (!SCREENS.includes(name)) name = 'home';
-      SCREENS.forEach((s) => document.getElementById('screen-' + s).classList.toggle('active', s === name));
-      document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.screen === name));
-      setMenu(false);
-      window.scrollTo(0, 0);
-    }
-    window.addEventListener('hashchange', showScreen);
     document.querySelectorAll('.nav-link').forEach((a) => a.addEventListener('click', () => setMenu(false)));
-    showScreen();
 
     // ---- Light / dark mode ----
     function applyTheme(theme) {
@@ -212,10 +338,13 @@
     applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   </script>
 
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+
   <script>
     // ---- Auto-update: when a new version is published, the app reloads itself quietly ----
     // APP_VERSION must match version.json — bump both on every change.
-    const APP_VERSION = '1';
+    const APP_VERSION = '2';
     document.getElementById('aboutVersion').textContent = 'Version ' + APP_VERSION;
     const VERSION_URL = 'version.json';
 
@@ -224,7 +353,7 @@
         const res = await fetch(VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) return;
         const { version } = await res.json();
-        if (version === APP_VERSION) return;
+        if (version === APP_VERSION || window.appBusy?.()) return; // never reload over something half-typed
         // Only try once per new version, so a slow server can't cause a reload loop.
         const key = 'reloaded-for-' + version;
         if (sessionStorage.getItem(key)) return;
@@ -239,7 +368,10 @@
       navigator.serviceWorker.register('sw.js');
       let reloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!reloaded) { reloaded = true; location.reload(); }
+        if (reloaded) return;
+        reloaded = true;
+        const go = () => { if (window.appBusy?.()) setTimeout(go, 2000); else location.reload(); };
+        go();
       });
     }
 
